@@ -27,13 +27,14 @@ export function useTraffic(iata) {
                 const response = await fetch(`/api/traffic?iata=${iata}`);
                 const data = response.ok ? await response.json() : null;
 
-                if (!cancelled) {
-                    setTraffic(data && data.available ? data : null);
+                if (!cancelled && response.ok) {
+                    const next = data && data.available ? data : null;
+
+                    // The server caches for 30 seconds, so a poll can return what we already have.
+                    setTraffic((previous) => (previous && next && previous.updatedAt === next.updatedAt ? previous : next));
                 }
             } catch (error) {
-                if (!cancelled) {
-                    setTraffic(null);
-                }
+                // Keep showing the last known planes; they keep flying until fresh data arrives.
             }
         };
 

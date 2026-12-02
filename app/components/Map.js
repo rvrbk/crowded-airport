@@ -63,8 +63,10 @@ const FlyToLocation = ({ coordinates }) => {
 };
 
 const PLANE_COLORS = { arriving: "#0d9488", departing: "#6366f1" };
-const PLANE_GLIDE_MS = 30000;
-const TRAIL_POINTS = 5;
+const TRAIL_SAMPLE_MS = 2000;
+const TRAIL_POINTS = 150;
+const CORRECTION_MS = 8000;
+const MAX_COAST_MS = 5 * 60 * 1000;
 
 const planeIcon = (plane) => L.divIcon({
     className: "",
@@ -84,6 +86,15 @@ const projectPosition = (plane, ms) => {
         plane.lat + (nauticalMiles / 60) * Math.cos(radians),
         plane.lon + ((nauticalMiles / 60) * Math.sin(radians)) / Math.max(0.1, Math.cos((plane.lat * Math.PI) / 180)),
     ];
+};
+
+/**
+ * Degrees of latitude and longitude a plane covers per millisecond at its current heading and speed.
+ */
+const velocityOf = (plane) => {
+    const [lat, lon] = projectPosition(plane, 1000);
+
+    return [(lat - plane.lat) / 1000, (lon - plane.lon) / 1000];
 };
 
 const planeLabel = (plane) => {
@@ -112,8 +123,8 @@ const planeCaption = (plane) => {
 };
 
 /**
- * Live aircraft near the selected airport. Markers glide from their old to their new position between
- * refreshes instead of jumping, and are rotated to their heading.
+ * Live aircraft near the selected airport. Markers keep moving along their heading between
+ * refreshes, ease to the fresh position when one arrives, and leave a trail of the last few minutes.
  */
 const PlaneLayer = ({ aircraft }) => {
     const map = useMap();
@@ -137,16 +148,20 @@ const PlaneLayer = ({ aircraft }) => {
                 marker.bindTooltip(planeCaption(plane), { permanent: true, direction: "right", offset: [12, 0], className: "plane-caption" });
                 marker.getElement()?.setAttribute("title", planeLabel(plane));
                 const trail = L.polyline([], { color: PLANE_COLORS[plane.state], weight: 2, opacity: 0.55, lineCap: "round", interactive: false }).addTo(map);
-                current[plane.id] = { marker, trail, history: [], from: [plane.lat, plane.lon], to: projectPosition(plane, PLANE_GLIDE_MS), start: performance.now() };
+                const now = performance.now();
+                current[plane.id] = { marker, trail, history: [[plane.lat, plane.lon]], anchor: [plane.lat, plane.lon], velocity: velocityOf(plane), start: now, offset: [0, 0], correctionStart: now, lastSample: now };
                 continue;
             }
 
-            const position = entry.marker.getLatLng();
-            entry.history = [...entry.history, [position.lat, position.lng]].slice(-TRAIL_POINTS);
+            const now = performance.now();
+            const shown = entry.marker.getLatLng();
             entry.trail.setStyle({ color: PLANE_COLORS[plane.state] });
-            entry.from = [position.lat, position.lng];
-            entry.to = projectPosition(plane, PLANE_GLIDE_MS);
-            entry.start = performance.now();
+            entry.anchor = [plane.lat, plane.lon];
+            entry.velocity = velocityOf(plane);
+            entry.start = now;
+            // Ease from where the plane is drawn to where it really is, instead of jumping.
+            entry.offset = [shown.lat - plane.lat, shown.lng - plane.lon];
+            entry.correctionStart = now;
             entry.marker.setIcon(planeIcon(plane));
             entry.marker.setTooltipContent(planeCaption(plane));
             entry.marker.getElement()?.setAttribute("title", planeLabel(plane));
@@ -166,14 +181,21 @@ const PlaneLayer = ({ aircraft }) => {
 
         const step = (now) => {
             for (const entry of Object.values(planes.current)) {
-                const t = Math.min(1, (now - entry.start) / PLANE_GLIDE_MS);
+                const elapsed = Math.min(MAX_COAST_MS, now - entry.start);
+                const remaining = Math.max(0, 1 - (now - entry.correctionStart) / CORRECTION_MS);
                 const position = [
-                    entry.from[0] + (entry.to[0] - entry.from[0]) * t,
-                    entry.from[1] + (entry.to[1] - entry.from[1]) * t,
+                    entry.anchor[0] + entry.velocity[0] * elapsed + entry.offset[0] * remaining,
+                    entry.anchor[1] + entry.velocity[1] * elapsed + entry.offset[1] * remaining,
                 ];
 
+                if (now - entry.lastSample >= TRAIL_SAMPLE_MS) {
+                    entry.history.push(position);
+                    entry.history = entry.history.slice(-TRAIL_POINTS);
+                    entry.lastSample = now;
+                }
+
                 entry.marker.setLatLng(position);
-                entry.trail.setLatLngs([...entry.history, entry.from, position]);
+                entry.trail.setLatLngs([...entry.history, position]);
             }
 
             frame = requestAnimationFrame(step);
