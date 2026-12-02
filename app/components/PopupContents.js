@@ -111,49 +111,71 @@ const PopupContents = ({thing, appleDevice, setLoading, setMessage}) => {
     const needsConfirming = verifiedDays !== null && verifiedDays > 180;
     const category = getCategory(resolveCategory(thing));
 
+    const alreadyVoted = voted && !thanks;
+
     return (
-        <div className="min-w-[200px] flex flex-col space-y-2 p-2">
-            <div className="flex-grow mb-4">
-                <p className="text-xs text-gray-500">{category.emoji} {category.label}</p>
-                <h3 className="text-indigo-500 text-2xl">{thing.thing}</h3>
-                <p className="text-xs text-gray-500 mt-1 flex items-center">
-                    {verifiedLabel && <><span className={`inline-block h-2 w-2 rounded-full mr-1 ${freshness}`}></span>{verifiedLabel} · </>}
-                    {thing.source === 'osm' ? 'From OpenStreetMap' : 'Added by travellers'}
-                </p>
-                {needsConfirming && !voted && <p className="text-xs text-amber-700 bg-amber-50 rounded p-1 mt-2">Not confirmed for a while. Still here?</p>}
+        <div className="w-full">
+            <div className="flex items-start gap-3">
+                <div
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-2xl"
+                    style={{ backgroundColor: `${category.color}1f` }}
+                    aria-hidden="true"
+                >{category.emoji}</div>
+                <div className="min-w-0 pr-5">
+                    <div className="text-[11px] font-semibold uppercase tracking-wide" style={{ color: category.color }}>{category.label}</div>
+                    <h3 className="break-words text-lg font-semibold leading-snug text-gray-900">{thing.thing}</h3>
+                </div>
             </div>
-            <div className="mt-auto flex flex-col w-full space-y-2">
-                <a
-                    href={navigationUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={handleNavigationClick}
-                    className="cursor-pointer bg-indigo-500 hover:bg-indigo-600 flex items-center justify-between w-full text-white px-4 py-2 rounded-md"
-                >
-                    <span className="text-white">Navigate</span>
-                    <MapPinIcon className="text-white h-5 w-5" />
-                </a>
-                {thanks ? (
-                    <p role="status" className="text-sm text-green-700 bg-green-50 rounded-md p-2 text-center">{thanks}</p>
-                ) : (<>
-                    <button 
-                        onClick={!voted ? () => handleThumbClick('up') : null} 
-                        className={`${voted || busy ? 'bg-gray-300 cursor-not-allowed' : 'bg-green-500 hover:bg-green-600'} flex items-center justify-between w-full text-white px-4 py-2 rounded-md`}
-                        disabled={voted || busy}
-                    >
-                        <span>{busy ? 'Saving...' : 'Found it!'}</span>
-                        <HandThumbUpIcon className="h-5 w-5" />
-                    </button>
-                    <button 
-                        onClick={!voted ? () => handleThumbClick('down') : null} 
-                        className={`${voted || busy ? 'bg-gray-300 cursor-not-allowed' : 'bg-red-500 hover:bg-red-600'} flex items-center justify-between w-full text-white px-4 py-2 rounded-md`}
-                        disabled={voted || busy}
-                    >
-                        <span>It is not here</span>
-                        <HandThumbDownIcon className="h-5 w-5" />
-                    </button>
-                </>)}
+
+            <div className="mt-3 flex flex-wrap gap-1.5 text-[11px] text-gray-600">
+                {verifiedLabel && (
+                    <span className="inline-flex items-center rounded-full bg-gray-100 px-2 py-1">
+                        <span className={`mr-1.5 inline-block h-2 w-2 rounded-full ${freshness}`}></span>{verifiedLabel}
+                    </span>
+                )}
+                <span className="inline-flex items-center rounded-full bg-gray-100 px-2 py-1">
+                    {thing.source === 'osm' ? 'OpenStreetMap' : 'Added by travellers'}
+                </span>
+                {needsConfirming && !voted && (
+                    <span className="inline-flex items-center rounded-full bg-amber-50 px-2 py-1 text-amber-700">Still here? Not confirmed lately</span>
+                )}
             </div>
+
+            <a
+                href={navigationUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={handleNavigationClick}
+                className="popup-button mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-500 px-4 py-2.5 font-semibold text-white shadow-sm transition-colors hover:bg-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
+            >
+                <MapPinIcon className="h-5 w-5" />
+                <span>Navigate</span>
+            </a>
+
+            {thanks ? (
+                <div role="status" className="mt-2 rounded-xl bg-green-50 px-3 py-2 text-center text-sm text-green-700">{thanks}</div>
+            ) : alreadyVoted ? (
+                <div className="mt-2 rounded-xl bg-gray-50 px-3 py-2 text-center text-sm text-gray-500">You already gave feedback on this one.</div>
+            ) : (
+                <div className="mt-2 grid grid-cols-2 gap-2">
+                    <button
+                        onClick={() => handleThumbClick('up')}
+                        disabled={busy}
+                        className="flex items-center justify-center gap-1.5 rounded-xl bg-green-50 px-3 py-2 text-sm font-semibold text-green-700 transition-colors hover:bg-green-100 focus:outline-none focus:ring-2 focus:ring-green-500 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                        <HandThumbUpIcon className="h-4 w-4" />
+                        <span>{busy ? 'Saving...' : "It's here"}</span>
+                    </button>
+                    <button
+                        onClick={() => handleThumbClick('down')}
+                        disabled={busy}
+                        className="flex items-center justify-center gap-1.5 rounded-xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-700 transition-colors hover:bg-red-100 focus:outline-none focus:ring-2 focus:ring-red-500 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                        <HandThumbDownIcon className="h-4 w-4" />
+                        <span>Not here</span>
+                    </button>
+                </div>
+            )}
         </div>
     );
 };

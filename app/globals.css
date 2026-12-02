@@ -42,3 +42,32 @@
 .leaflet-tooltip.runway-label::before {
     display: none;
 }
+
+/* Amenity popups: rounded card with even padding instead of Leaflet's default bubble */
+.leaflet-popup-content-wrapper {
+    padding: 0;
+    border-radius: 18px;
+    box-shadow: 0 12px 32px rgba(30, 27, 75, 0.28);
+}
+.leaflet-popup-content {
+    margin: 16px;
+    line-height: 1.4;
+}
+.leaflet-popup-content p {
+    margin: 0;
+}
+.leaflet-popup-content a.popup-button {
+    color: #ffffff;
+}
+.leaflet-container a.leaflet-popup-close-button {
+    top: 8px;
+    right: 8px;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    font: 22px/28px Tahoma, Verdana, sans-serif;
+    border-radius: 9999px;
+}
+.leaflet-container a.leaflet-popup-close-button:hover {
+    background: #f3f4f6;
+}

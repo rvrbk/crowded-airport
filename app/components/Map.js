@@ -305,7 +305,7 @@ const Map = ({coordinates, selectedThing, similarThings, appleDevice, setLoading
                     position={[coordinates.lat, coordinates.lng]} 
                     icon={iconFor(selectedThing)}
                 >
-                    <Popup>
+                    <Popup minWidth={250} maxWidth={290}>
                         <PopupContents 
                             thing={selectedThing} 
                             appleDevice={appleDevice}
@@ -324,7 +324,7 @@ const Map = ({coordinates, selectedThing, similarThings, appleDevice, setLoading
                     position={[thing.latitude, thing.longitude]} 
                     icon={iconFor(thing)}
                 >
-                    <Popup>
+                    <Popup minWidth={250} maxWidth={290}>
                         <PopupContents 
                             thing={thing}   
                             appleDevice={appleDevice}
