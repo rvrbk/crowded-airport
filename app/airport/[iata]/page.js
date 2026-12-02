@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Logo from "../../components/Logo";
 import { notFound, permanentRedirect } from "next/navigation";
 import { getAirportWithThings, getRelatedAirports, groupThings, siteUrl } from "../../lib/airports";
 
@@ -104,9 +105,9 @@ export default async function AirportPage({ params }) {
                 dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
             />
             <div className="mx-auto max-w-2xl">
-                <p className="font-pacifico text-3xl text-indigo-500 text-center mb-6">
-                    <Link href="/">- Crowded Airport -</Link>
-                </p>
+                <Link href="/" className="mx-auto mb-6 block w-full max-w-[300px]" aria-label="Crowded Airport">
+                    <Logo className="w-full h-auto" />
+                </Link>
 
                 <article className="rounded-md bg-white p-6 shadow-xl">
                     <h1 className="text-2xl font-semibold text-gray-900">

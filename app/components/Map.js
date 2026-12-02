@@ -64,13 +64,27 @@ const FlyToLocation = ({ coordinates }) => {
 
 const PLANE_COLORS = { arriving: "#0d9488", departing: "#6366f1" };
 const PLANE_GLIDE_MS = 30000;
+const TRAIL_POINTS = 5;
 
 const planeIcon = (plane) => L.divIcon({
     className: "",
-    html: `<div style="transform:rotate(${plane.track}deg);color:${PLANE_COLORS[plane.state]};filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"><path d="M12 2c.8 0 1.3.9 1.3 2v5.2l8.2 4.6v2.2l-8.2-2.4v4.6l2.2 1.7v1.6L12 20.4l-3.5 1.1v-1.6l2.2-1.7v-4.6l-8.2 2.4v-2.2l8.2-4.6V4c0-1.1.5-2 1.3-2z"/></svg></div>`,
+    html: `<div style="transform:rotate(${plane.track}deg);color:${PLANE_COLORS[plane.state]};filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"><path d="M12 2c.8 0 1.3.9 1.3 2v5.2l8.2 4.6v2.2l-8.2-2.4v4.6l2.2 1.7v1.6L12 20.4l-3.5 1.1v-1.6l2.2-1.7v-4.6l-8.2 2.4v-2.2l8.2-4.6V4c0-1.1.5-2 1.3-2z"/><circle class="wing-light" cx="2.9" cy="15.2" r="1.9" fill="#ef4444" stroke="none"/><circle class="wing-light wing-light-late" cx="21.1" cy="15.2" r="1.9" fill="#22c55e" stroke="none"/></svg></div>`,
     iconSize: [26, 26],
     iconAnchor: [13, 13],
 });
+
+/**
+ * Where a plane will be after `ms` milliseconds if it keeps its heading (degrees) and ground speed (knots).
+ */
+const projectPosition = (plane, ms) => {
+    const nauticalMiles = (plane.speed || 0) * (ms / 3600000);
+    const radians = (plane.track * Math.PI) / 180;
+
+    return [
+        plane.lat + (nauticalMiles / 60) * Math.cos(radians),
+        plane.lon + ((nauticalMiles / 60) * Math.sin(radians)) / Math.max(0.1, Math.cos((plane.lat * Math.PI) / 180)),
+    ];
+};
 
 const planeLabel = (plane) => `${plane.callsign || "Aircraft"}${plane.type ? ` · ${plane.type}` : ""} · ${plane.state}`;
 
@@ -93,13 +107,16 @@ const PlaneLayer = ({ aircraft }) => {
             if (!entry) {
                 const marker = L.marker([plane.lat, plane.lon], { icon: planeIcon(plane), keyboard: false, zIndexOffset: 500 }).addTo(map);
                 marker.bindTooltip(planeLabel(plane), { direction: "top" });
-                current[plane.id] = { marker, from: [plane.lat, plane.lon], to: [plane.lat, plane.lon], start: performance.now() };
+                const trail = L.polyline([], { color: PLANE_COLORS[plane.state], weight: 2, opacity: 0.55, lineCap: "round", interactive: false }).addTo(map);
+                current[plane.id] = { marker, trail, history: [], from: [plane.lat, plane.lon], to: projectPosition(plane, PLANE_GLIDE_MS), start: performance.now() };
                 continue;
             }
 
             const position = entry.marker.getLatLng();
+            entry.history = [...entry.history, [position.lat, position.lng]].slice(-TRAIL_POINTS);
+            entry.trail.setStyle({ color: PLANE_COLORS[plane.state] });
             entry.from = [position.lat, position.lng];
-            entry.to = [plane.lat, plane.lon];
+            entry.to = projectPosition(plane, PLANE_GLIDE_MS);
             entry.start = performance.now();
             entry.marker.setIcon(planeIcon(plane));
             entry.marker.setTooltipContent(planeLabel(plane));
@@ -108,6 +125,7 @@ const PlaneLayer = ({ aircraft }) => {
         for (const id of Object.keys(current)) {
             if (!seen[id]) {
                 current[id].marker.remove();
+                current[id].trail.remove();
                 delete current[id];
             }
         }
@@ -119,10 +137,13 @@ const PlaneLayer = ({ aircraft }) => {
         const step = (now) => {
             for (const entry of Object.values(planes.current)) {
                 const t = Math.min(1, (now - entry.start) / PLANE_GLIDE_MS);
-                entry.marker.setLatLng([
+                const position = [
                     entry.from[0] + (entry.to[0] - entry.from[0]) * t,
                     entry.from[1] + (entry.to[1] - entry.from[1]) * t,
-                ]);
+                ];
+
+                entry.marker.setLatLng(position);
+                entry.trail.setLatLngs([...entry.history, entry.from, position]);
             }
 
             frame = requestAnimationFrame(step);
@@ -135,6 +156,7 @@ const PlaneLayer = ({ aircraft }) => {
 
             for (const entry of Object.values(planes.current)) {
                 entry.marker.remove();
+                entry.trail.remove();
             }
 
             planes.current = {};

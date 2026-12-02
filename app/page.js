@@ -7,6 +7,7 @@ import dynamic from 'next/dynamic'
 import AirportSearch from './components/AirportSearch';
 import ThingSearch from './components/ThingSearch';
 import AddThing from './components/AddThing';
+import Logo from './components/Logo';
 import { useTraffic } from './lib/useTraffic';
 
 const Map = dynamic(() => import('./components/Map'), { ssr: false });
@@ -310,8 +311,8 @@ Your contributions make it easier for everyone to navigate busy airports!</>)});
                     <div className={`${!message ? 'hidden' : ''} text-center max-w-md mx-auto mb-3 p-2 ${message ? message.type === 'error' ? 'bg-red-100 text-red-700 border-red-400' : message.type === 'info' ? 'bg-indigo-100 text-indigo-700 border-indigo-400' : 'bg-green-100 text-green-700 border-green-400' : ''} border rounded-md shadow-xl`}>
                         <p>{ message ? message.message : '' }</p>
                     </div>
-                    <div className={`${activeForm === 'thing' ? 'hidden' : ''} text-center max-w-md mx-auto mb-3 p-2 font-pacifico text-indigo-500 text-3xl`}>
-                        <p>- Crowded Airport -</p>
+                    <div className={`${activeForm === 'thing' ? 'hidden' : ''} mx-auto mb-2 w-full max-w-[300px]`}>
+                        <Logo className="w-full h-auto" />
                     </div>
                     {activeForm !== 'thing' && <AirportSearch 
                         airports={airports}

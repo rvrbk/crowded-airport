@@ -56,6 +56,7 @@ export function classifyAircraft(aircraft) {
                 lat: plane.lat,
                 lon: plane.lon,
                 track: typeof plane.track === 'number' ? plane.track : 0,
+                speed: typeof plane.gs === 'number' ? plane.gs : 0,
                 altitude: plane.alt_baro,
                 state,
             });

@@ -11,3 +11,20 @@
 .leaflet-container {
     background: #d6d6d2;
 }
+
+/* Pulsing navigation lights on the wingtips of the live planes: red on the left, green on the right */
+.wing-light {
+    animation: wing-pulse 1.4s ease-in-out infinite;
+}
+.wing-light-late {
+    animation-delay: 0.7s;
+}
+@keyframes wing-pulse {
+    0%, 100% { opacity: 0.2; }
+    50% { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .wing-light {
+        animation: none;
+    }
+}
