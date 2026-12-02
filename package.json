@@ -10,8 +10,7 @@
     "seed_airports": "node prisma/seed_airports.mjs",
     "purge_google_data": "node scripts/purge_google_data.mjs",
     "refresh_amenities": "node scripts/refresh_amenities.mjs",
-    "mail_adoptionreports": "node scripts/mail_adoptionreports.mjs",
-    "cron": "node scripts/cron.mjs"
+    "mail_adoptionreports": "node scripts/mail_adoptionreports.mjs"
   },
   "dependencies": {
     "@heroicons/react": "^2.1.5",
@@ -25,7 +24,6 @@
     "leaflet-css": "^0.1.0",
     "next": "14.2.11",
     "nextjs-google-analytics": "^2.3.7",
-    "node-cron": "^3.0.3",
     "nodemailer": "^6.9.16",
     "prisma": "^5.19.1",
     "react": "^18",
