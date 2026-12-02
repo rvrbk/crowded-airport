@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '../../lib/prisma';
 import { allowVote } from '../../lib/voteLimit';
 import { CATEGORIES, resolveCategory } from '../../lib/categories.mjs';
-import sgMail from '@sendgrid/mail';
+import { sendMail } from '../../lib/mail.mjs';
 import dotenv from 'dotenv';
 import fs from 'fs';
 import path from 'path';
@@ -125,8 +125,6 @@ export async function POST(request) {
 
                 // Send welcome email
                 
-                sgMail.setApiKey(process.env.SENDGRID_API_KEY);
-
                 const templatePath = path.join(process.cwd(), 'mail-templates', 'thanks-for-adopting.hbs');
                 const templateFile = fs.readFileSync(templatePath, 'utf8');
                 const template = handlebars.compile(templateFile);
@@ -136,9 +134,8 @@ export async function POST(request) {
                     amenity: newThing
                 });
         
-                sgMail.send({
+                sendMail({
                     to: user.email,
-                    from: 'noreply@crowded-airport.com',
                     subject: 'Crowded Airport | Your adoption',
                     html: message,
                 }).then(() => {

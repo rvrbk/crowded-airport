@@ -1,6 +1,6 @@
 import { PrismaClient } from '@prisma/client';
 import dotenv from 'dotenv';
-import sgMail from '@sendgrid/mail';
+import { isMailConfigured, sendMail } from '../app/lib/mail.mjs';
 import { pathToFileURL } from 'url';
 import { categoryFromOsmTags, categoryFromName } from '../app/lib/categories.mjs';
 
@@ -36,10 +36,6 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const stats = { airports: 0, requests: 0, added: 0, updated: 0, stale: 0, expired: 0, failures: 0, budgetHit: false };
 const errors = [];
-
-if (process.env.SENDGRID_API_KEY) {
-    sgMail.setApiKey(process.env.SENDGRID_API_KEY);
-}
 
 const SELECTORS = `
   nwr[amenity~"${AMENITY_PATTERN}"]%AREA%;
@@ -169,7 +165,7 @@ async function fetchPlaces(airport) {
  * Tell everyone who adopted a thing that it could not be found any more.
  */
 async function notifyAdopters(thing) {
-    if (DRY_RUN || !process.env.SENDGRID_API_KEY) {
+    if (DRY_RUN || !isMailConfigured()) {
         return;
     }
 
@@ -177,9 +173,8 @@ async function notifyAdopters(thing) {
 
     for (const { user } of adopters) {
         try {
-            await sgMail.send({
+            await sendMail({
                 to: user.email,
-                from: 'noreply@crowded-airport.com',
                 subject: `Crowded Airport | ${thing.thing} may be gone`,
                 html: `<p>Hi ${user.name},</p><p>The amenity you adopted, <strong>${thing.thing}</strong>, could not be found at the airport during the last checks. If you know it is still there, open it on the map and tap &quot;Found it!&quot; to confirm.</p>`,
             });

@@ -16,7 +16,6 @@
   "dependencies": {
     "@heroicons/react": "^2.1.5",
     "@prisma/client": "^5.19.1",
-    "@sendgrid/mail": "^8.1.4",
     "cookie": "^0.6.0",
     "dotenv": "^16.4.5",
     "handlebars": "^4.7.8",

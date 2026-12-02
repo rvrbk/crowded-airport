@@ -1,5 +1,5 @@
 import { PrismaClient } from '@prisma/client';
-import sgMail from '@sendgrid/mail';
+import { sendMail } from '../app/lib/mail.mjs';
 import dotenv from 'dotenv';
 import fs from 'fs';
 import path from 'path';
@@ -9,8 +9,6 @@ import handlebars from 'handlebars';
 dotenv.config();
 
 const prisma = new PrismaClient();
-
-sgMail.setApiKey(process.env.SENDGRID_API_KEY);
 
 // get all the amenities that have been viewed in the last week
 // loop through them and get their clicks, also what their popularity is 
@@ -71,9 +69,8 @@ export async function fetchAmenitiesAndMail() {
         });
 
         try {
-            await sgMail.send({
+            await sendMail({
                 to: user.email,
-                from: 'noreply@crowded-airport.com',
                 subject: 'Crowded Airport | Weekly update',
                 html: message,
             });
