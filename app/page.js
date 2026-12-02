@@ -7,6 +7,7 @@ import dynamic from 'next/dynamic'
 import AirportSearch from './components/AirportSearch';
 import ThingSearch from './components/ThingSearch';
 import AddThing from './components/AddThing';
+import { useTraffic } from './lib/useTraffic';
 
 const Map = dynamic(() => import('./components/Map'), { ssr: false });
 
@@ -27,6 +28,7 @@ export default function Home() {
     const [popupContents, setPopupContents] = useState(null);
     const [pinMode, setPinMode] = useState(false);
     const popupButton = useRef(null);
+    const traffic = useTraffic(selectedAirport ? selectedAirport.iata : null);
     
     
     const handleWhereAmIClick = () => {
@@ -294,6 +296,7 @@ Your contributions make it easier for everyone to navigate busy airports!</>)});
                 pinMode={pinMode}
                 onPick={handlePinPick}
                 airports={airports}
+                aircraft={traffic ? traffic.airborne : null}
                 selectedAirport={selectedAirport}
                 onAirportClick={(airport) => {
                     if (!pinMode) {
@@ -323,6 +326,8 @@ Your contributions make it easier for everyone to navigate busy airports!</>)});
                         handleThingChange={handleThingChange}
                         setActiveForm={setActiveForm}
                         currentLocation={currentLocation}
+                        traffic={traffic}
+                        onWatchPlanes={() => setCoordinates({ lat: selectedAirport.latitude, lng: selectedAirport.longitude, zoom: 11 })}
                     />}
                     {activeForm === 'add-thing' && <AddThing 
                         things={things}

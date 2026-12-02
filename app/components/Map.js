@@ -62,6 +62,88 @@ const FlyToLocation = ({ coordinates }) => {
     return null;
 };
 
+const PLANE_COLORS = { arriving: "#0d9488", departing: "#6366f1" };
+const PLANE_GLIDE_MS = 30000;
+
+const planeIcon = (plane) => L.divIcon({
+    className: "",
+    html: `<div style="transform:rotate(${plane.track}deg);color:${PLANE_COLORS[plane.state]};filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"><path d="M12 2c.8 0 1.3.9 1.3 2v5.2l8.2 4.6v2.2l-8.2-2.4v4.6l2.2 1.7v1.6L12 20.4l-3.5 1.1v-1.6l2.2-1.7v-4.6l-8.2 2.4v-2.2l8.2-4.6V4c0-1.1.5-2 1.3-2z"/></svg></div>`,
+    iconSize: [26, 26],
+    iconAnchor: [13, 13],
+});
+
+const planeLabel = (plane) => `${plane.callsign || "Aircraft"}${plane.type ? ` · ${plane.type}` : ""} · ${plane.state}`;
+
+/**
+ * Live aircraft near the selected airport. Markers glide from their old to their new position between
+ * refreshes instead of jumping, and are rotated to their heading.
+ */
+const PlaneLayer = ({ aircraft }) => {
+    const map = useMap();
+    const planes = useRef({});
+
+    useEffect(() => {
+        const current = planes.current;
+        const seen = {};
+
+        for (const plane of aircraft || []) {
+            seen[plane.id] = true;
+            const entry = current[plane.id];
+
+            if (!entry) {
+                const marker = L.marker([plane.lat, plane.lon], { icon: planeIcon(plane), keyboard: false, zIndexOffset: 500 }).addTo(map);
+                marker.bindTooltip(planeLabel(plane), { direction: "top" });
+                current[plane.id] = { marker, from: [plane.lat, plane.lon], to: [plane.lat, plane.lon], start: performance.now() };
+                continue;
+            }
+
+            const position = entry.marker.getLatLng();
+            entry.from = [position.lat, position.lng];
+            entry.to = [plane.lat, plane.lon];
+            entry.start = performance.now();
+            entry.marker.setIcon(planeIcon(plane));
+            entry.marker.setTooltipContent(planeLabel(plane));
+        }
+
+        for (const id of Object.keys(current)) {
+            if (!seen[id]) {
+                current[id].marker.remove();
+                delete current[id];
+            }
+        }
+    }, [aircraft, map]);
+
+    useEffect(() => {
+        let frame;
+
+        const step = (now) => {
+            for (const entry of Object.values(planes.current)) {
+                const t = Math.min(1, (now - entry.start) / PLANE_GLIDE_MS);
+                entry.marker.setLatLng([
+                    entry.from[0] + (entry.to[0] - entry.from[0]) * t,
+                    entry.from[1] + (entry.to[1] - entry.from[1]) * t,
+                ]);
+            }
+
+            frame = requestAnimationFrame(step);
+        };
+
+        frame = requestAnimationFrame(step);
+
+        return () => {
+            cancelAnimationFrame(frame);
+
+            for (const entry of Object.values(planes.current)) {
+                entry.marker.remove();
+            }
+
+            planes.current = {};
+        };
+    }, [map]);
+
+    return null;
+};
+
 const AirportLayer = ({ airports, selectedAirport, onAirportClick }) => {
     const map = useMap();
     const [zoom, setZoom] = useState(map.getZoom());
@@ -160,12 +242,12 @@ const CountryHighlight = ({ coordinates }) => {
             key={feature.properties.name}
             data={feature}
             interactive={false}
-            style={{ color: "#0d9488", weight: 2, fillColor: "#14b8a6", fillOpacity: 0.22 }}
+            style={{ color: "#0d9488", weight: 2, fillColor: "#14b8a6", fillOpacity: 0.12 }}
         />
     );
 };
 
-const Map = ({coordinates, selectedThing, similarThings, appleDevice, setLoading, setMessage, pinMode, onPick, pinLocation, airports, selectedAirport, onAirportClick}) => {
+const Map = ({coordinates, selectedThing, similarThings, appleDevice, setLoading, setMessage, pinMode, onPick, pinLocation, airports, selectedAirport, onAirportClick, aircraft}) => {
     const selectedMarker = useRef(null);
 
     useEffect(() => {
@@ -184,6 +266,7 @@ const Map = ({coordinates, selectedThing, similarThings, appleDevice, setLoading
             <CountryHighlight coordinates={coordinates} />
             <FlyToLocation coordinates={coordinates} />
             <AirportLayer airports={airports} selectedAirport={selectedAirport} onAirportClick={onAirportClick} />
+            <PlaneLayer aircraft={aircraft} />
             <PinPicker pinMode={pinMode} onPick={onPick} />
             {pinLocation && <Marker position={[pinLocation.lat, pinLocation.lng]} icon={pinIcon} />}
             {coordinates && selectedThing && (
