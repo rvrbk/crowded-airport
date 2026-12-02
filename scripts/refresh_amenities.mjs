@@ -12,7 +12,11 @@ const prisma = new PrismaClient();
  * Amenities come from OpenStreetMap through the Overpass API (data © OpenStreetMap contributors, ODbL).
  * Unlike Google Places data it may be stored and shown on any map, as long as it is credited.
  */
-const OVERPASS_URL = process.env.OVERPASS_URL || 'https://overpass-api.de/api/interpreter';
+const OVERPASS_URLS = process.env.OVERPASS_URL
+    ? process.env.OVERPASS_URL.split(',').map((url) => url.trim())
+    : ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
+const RETRY_WAITS_MS = [15000, 30000, 60000];
+const MAX_CONSECUTIVE_FAILURES = 3;
 const USER_AGENT = 'crowded-airport/1.0 (+https://crowded-airport.com)';
 const FALLBACK_RADIUS_METERS = Number(process.env.REFRESH_RADIUS_METERS || 1500);
 const HOT_INTERVAL_DAYS = 7;
@@ -22,8 +26,8 @@ const MISSES_BEFORE_STALE = 2;
 const USER_THING_EXPIRY_DAYS = 365;
 
 const AIRPORTS_PER_RUN = Number(process.env.REFRESH_AIRPORTS_PER_RUN || 60);
-const MAX_REQUESTS_PER_RUN = Number(process.env.REFRESH_MAX_REQUESTS || 200);
-const PAUSE_BETWEEN_AIRPORTS_MS = Number(process.env.REFRESH_PAUSE_MS || 5000);
+const MAX_REQUESTS_PER_RUN = Number(process.env.REFRESH_MAX_REQUESTS || 300);
+const PAUSE_BETWEEN_AIRPORTS_MS = Number(process.env.REFRESH_PAUSE_MS || 8000);
 const DRY_RUN = process.argv.includes('--dry-run');
 
 const AMENITY_PATTERN = '^(restaurant|cafe|fast_food|food_court|bar|pub|biergarten|ice_cream|toilets|lounge|pharmacy|car_rental|taxi|bus_station|ferry_terminal|atm|bureau_de_change|post_office|charging_station|lost_property|left_luggage)$';
@@ -92,38 +96,52 @@ export function parseElements(elements) {
 }
 
 /**
- * One Overpass request, retried once on rate limits and timeouts. Throws when it keeps failing, so a
- * failure is never mistaken for "no places". A response with a remark (e.g. a runtime error) is a failure too.
+ * One Overpass request. The public servers are often "at capacity" (502/504/429), so it is retried
+ * with a growing wait, alternating between the mirrors. Throws when it keeps failing, so a failure is
+ * never mistaken for "no places". A response with a remark (e.g. a runtime error) is a failure too.
  */
-async function queryOverpass(query) {
-    for (let attempt = 0; attempt < 2; attempt++) {
+export async function queryOverpass(query) {
+    let lastError;
+
+    for (let attempt = 0; attempt <= RETRY_WAITS_MS.length; attempt++) {
+        if (attempt > 0) {
+            await delay(RETRY_WAITS_MS[attempt - 1]);
+        }
+
         stats.requests++;
+        const url = OVERPASS_URLS[attempt % OVERPASS_URLS.length];
 
-        const response = await fetch(OVERPASS_URL, {
-            method: 'POST',
-            headers: { 'User-Agent': USER_AGENT, 'Content-Type': 'application/x-www-form-urlencoded' },
-            body: new URLSearchParams({ data: query }),
-            signal: AbortSignal.timeout(90000),
-        });
+        try {
+            const response = await fetch(url, {
+                method: 'POST',
+                headers: { 'User-Agent': USER_AGENT, 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: new URLSearchParams({ data: query }),
+                signal: AbortSignal.timeout(120000),
+            });
 
-        if (response.ok) {
-            const body = await response.json();
+            if (response.ok) {
+                const body = await response.json();
 
-            if (!body.remark) {
-                return body.elements || [];
+                if (!body.remark) {
+                    return body.elements || [];
+                }
+
+                lastError = new Error(`Overpass remark: ${String(body.remark).slice(0, 200)}`);
+            } else if (response.status === 429 || response.status >= 500) {
+                lastError = new Error(`Overpass HTTP ${response.status} (${new URL(url).host})`);
+            } else {
+                throw Object.assign(new Error(`Overpass HTTP ${response.status}`), { fatal: true });
+            }
+        } catch (error) {
+            if (error.fatal) {
+                throw error;
             }
 
-            throw new Error(`Overpass remark: ${String(body.remark).slice(0, 200)}`);
+            lastError = error;
         }
-
-        const retryable = response.status === 429 || response.status === 504 || response.status >= 500;
-
-        if (!retryable || attempt === 1) {
-            throw new Error(`Overpass HTTP ${response.status}`);
-        }
-
-        await delay(30000);
     }
+
+    throw lastError;
 }
 
 /**
@@ -290,18 +308,28 @@ export async function refreshAmenities() {
     const airports = await pickAirports();
     console.log(`${DRY_RUN ? '[dry run] ' : ''}Refreshing ${airports.length} airports`);
 
+    let consecutiveFailures = 0;
+
     for (const airport of airports) {
         try {
             await refreshAirport(airport);
             stats.airports++;
+            consecutiveFailures = 0;
         } catch (error) {
             stats.failures++;
+            consecutiveFailures++;
             errors.push(`${airport.iata}: ${error.message}`);
             console.error(`Failed refreshing ${airport.iata}:`, error);
         }
 
         if (stats.requests >= MAX_REQUESTS_PER_RUN) {
             stats.budgetHit = true;
+            break;
+        }
+
+        if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
+            errors.push('Stopped early: Overpass kept failing. The remaining airports stay due for the next run.');
+            console.warn('Overpass kept failing, stopping early.');
             break;
         }
 
