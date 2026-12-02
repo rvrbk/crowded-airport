@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
-import { getAirportWithThings, groupThings, siteUrl } from "../../lib/airports";
+import { getAirportWithThings, getRelatedAirports, groupThings, siteUrl } from "../../lib/airports";
 
 export const revalidate = 3600;
 
@@ -22,7 +22,7 @@ export async function generateMetadata({ params }) {
     const groups = groupThings(airport.things);
     const hasThings = groups.length > 0;
     const topThings = groups.slice(0, 5).map((group) => group.name).join(", ");
-    const title = `${airport.name} (${airport.iata}) map and amenities`;
+    const title = `${airport.name} (${airport.iata}) airport map, code and amenities`;
     const description = hasThings
         ? `Find ${topThings} and more at ${airportLabel(airport)}, ${airport.country}. Crowdsourced locations added and rated by travellers.`
         : `Help travellers find their way at ${airportLabel(airport)}, ${airport.country}. Add what you know about this airport on Crowded Airport.`;
@@ -63,6 +63,7 @@ export default async function AirportPage({ params }) {
 
     const groups = groupThings(airport.things);
     const url = `${siteUrl}/airport/${airport.iata}`;
+    const relatedAirports = await getRelatedAirports(airport);
 
     const structuredData = {
         "@context": "https://schema.org",
@@ -157,6 +158,23 @@ export default async function AirportPage({ params }) {
                     >
                         Open the interactive map
                     </Link>
+
+                    {relatedAirports.length > 0 && (
+                        <>
+                            <h2 className="mt-8 text-lg font-semibold text-gray-900">
+                                More airports in {airport.country}
+                            </h2>
+                            <ul className="mt-3 grid grid-cols-1 gap-1 text-sm sm:grid-cols-2">
+                                {relatedAirports.map((related) => (
+                                    <li key={related.iata}>
+                                        <Link href={`/airport/${related.iata}`} className="text-indigo-600 hover:underline">
+                                            {related.name} ({related.iata})
+                                        </Link>
+                                    </li>
+                                ))}
+                            </ul>
+                        </>
+                    )}
 
                     <p className="mt-6 text-xs text-gray-500">
                         Locations are contributed by travellers and may be incomplete or out of date. Check airport signage when in doubt.

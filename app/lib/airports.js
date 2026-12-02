@@ -51,6 +51,29 @@ export async function getIndexableIatas() {
 }
 
 /**
+ * Other airports in the same country that have currently valid things, used for internal links.
+ * Busiest airports first, so the links point at the pages with the most content.
+ *
+ * @param {{ iata: string, country: string }} airport
+ * @param {number} limit
+ * @returns {Promise<{ iata: string, name: string, city: string | null }[]>}
+ */
+export async function getRelatedAirports(airport, limit = 12) {
+    const airports = await prisma.airport.findMany({
+        where: {
+            country: airport.country,
+            iata: { not: airport.iata },
+            things: { some: activeThingsFilter() },
+        },
+        select: { iata: true, name: true, city: true, _count: { select: { things: true } } },
+        orderBy: { things: { _count: 'desc' } },
+        take: limit,
+    });
+
+    return airports.map(({ iata, name, city }) => ({ iata, name, city }));
+}
+
+/**
  * Groups things by their (case-insensitive) name and counts them.
  *
  * @param {{ thing: string }[]} things
