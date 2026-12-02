@@ -222,14 +222,14 @@ export default function AddThing({ things, pinMode, setPinMode, setActiveForm, c
                 {CATEGORIES.map((option) => <option key={option.id} value={option.id}>{option.emoji} {option.label}</option>)}
             </select>
             <div className="flex items-center mb-3 overflow-hidden w-full shadow-xl border color-black border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                <input required placeholder="Where is it?" value={currentLocation != null ? 'Location set ✓' : ''} readOnly className="flex-grow px-4 py-2 outline-none" />
-                <button type="button" aria-label="Use my current location" title="Use my current location" onClick={handleLocationClick} className="bg-indigo-500 text-white px-4 py-[10px] flex items-center justify-center hover:bg-indigo-600 focus:outline-none">
+                <input required placeholder="Where is it?" value={currentLocation != null ? 'Location set ✓' : ''} readOnly className="min-w-0 flex-1 px-4 py-2 outline-none" />
+                <button type="button" aria-label="Use my current location" title="Use my current location" onClick={handleLocationClick} className="shrink-0 self-stretch bg-indigo-500 text-white px-3 flex items-center justify-center hover:bg-indigo-600 focus:outline-none">
                     <MapPinIcon className="h-5 w-5" />
                 </button>
                 <button type="button" aria-label="Pick on the map" title="Pick on the map" aria-pressed={pinMode} onClick={() => {
                     setPinMode(!pinMode);
                     setMessage(pinMode ? null : { type: 'info', message: 'Tap the map where it is.' });
-                }} className={`${pinMode ? 'bg-indigo-700' : 'bg-indigo-500'} text-white px-4 py-[10px] flex items-center justify-center border-l border-indigo-400 hover:bg-indigo-600 focus:outline-none`}>
+                }} className={`${pinMode ? 'bg-indigo-700' : 'bg-indigo-500'} shrink-0 self-stretch text-white px-3 flex items-center justify-center border-l border-indigo-400 hover:bg-indigo-600 focus:outline-none`}>
                     <MapIcon className="h-5 w-5" />
                 </button>
             </div>
