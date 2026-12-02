@@ -216,8 +216,19 @@ async function pickAirports() {
 async function refreshAirport(airport) {
     const places = await fetchPlaces(airport);
 
-    if (!places || places.size === 0) {
-        console.warn(`Skipping ${airport.iata}: no usable result, keeping existing data.`);
+    if (!places) {
+        return;
+    }
+
+    if (places.size === 0) {
+        // A successful but empty answer: keep the existing data, but count it as checked so the same
+        // empty airports do not take up the nightly slots again and again.
+        console.warn(`No amenities found for ${airport.iata}, keeping existing data.`);
+
+        if (!DRY_RUN) {
+            await prisma.airport.update({ where: { iata: airport.iata }, data: { lastRefreshedAt: new Date() } });
+        }
+
         return;
     }
 
