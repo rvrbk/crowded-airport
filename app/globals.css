@@ -6,7 +6,7 @@
 
 /* Warm, neutral map so the indigo UI, airport dots and teal country highlight stand out: recolor the OpenStreetMap tiles only (markers/popups unaffected) */
 .leaflet-tile-pane {
-    filter: grayscale(1) brightness(0.98) sepia(0.1);
+    filter: none;
 }
 .leaflet-container {
     background: #d6d6d2;
