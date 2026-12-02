@@ -267,6 +267,8 @@ const AirportOverlay = ({ layout }) => {
 
     const runwayWeight = Math.min(16, Math.max(3, (zoom - 9) * 1.8));
     const taxiwayWeight = Math.max(1, runwayWeight / 3);
+    // Terminals are solid from afar but turn see-through when zoomed in, so the shops and gates inside stay readable.
+    const terminalFill = zoom >= 16 ? 0.12 : zoom >= 14 ? 0.35 : 0.75;
 
     return (
         <>
@@ -295,7 +297,7 @@ const AirportOverlay = ({ layout }) => {
                     </Polyline>
                 ))}
                 {layout.terminals.map((terminal, index) => (
-                    <Polygon key={`terminal-${index}`} positions={terminal.points} pathOptions={{ renderer: featureRenderer, color: "#4338ca", weight: 1.5, fillColor: "#6366f1", fillOpacity: 0.75 }}>
+                    <Polygon key={`terminal-${index}`} positions={terminal.points} pathOptions={{ renderer: featureRenderer, color: "#4338ca", weight: 1.5, fillColor: "#6366f1", fillOpacity: terminalFill }}>
                         {terminal.name && <Tooltip sticky>{terminal.name}</Tooltip>}
                     </Polygon>
                 ))}
