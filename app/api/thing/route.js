@@ -4,6 +4,12 @@ import { allowVote } from '../../lib/voteLimit';
 import { CATEGORIES, resolveCategory } from '../../lib/categories.mjs';
 import { renderMail, sendMail } from '../../lib/mail.mjs';
 
+/**
+ * Things start at 5 votes. The third "It is not here" from different people (votes 5 to 4 to 3, then at 3 or
+ * less) hides the thing.
+ */
+const HIDE_AT_VOTES = 3;
+
 export async function GET(request) {
     const { searchParams } = new URL(request.url);
     
@@ -170,7 +176,6 @@ export async function PATCH(request) {
         }
 
         let updatedData = {};
-        let deleted = false;
 
         if (votes === 'up') {
             updatedData.lastVerifiedAt = new Date();
@@ -183,19 +188,17 @@ export async function PATCH(request) {
             if (existingThing.status === 'disputed' || existingThing.status === 'stale') {
                 updatedData.status = 'active';
             }
-        } else if (existingThing.votes > 0) {
-            updatedData.votes = existingThing.votes - 1;
-        } else if (existingThing.source === 'osm') {
-            // Keep the row (and its place id) so the next refresh does not re-create it.
-            updatedData.status = 'disputed';
         } else {
-            await prisma.thing.delete({ where: { id: Number(id) } });
-            deleted = true;
+            updatedData.votes = Math.max(0, existingThing.votes - 1);
+
+            // Enough different people say it is not here: hide it. The row is kept (instead of deleted) because
+            // clicks and adoptions refer to it, and so the next refresh does not re-create an OpenStreetMap place.
+            if (existingThing.votes <= HIDE_AT_VOTES) {
+                updatedData.status = 'disputed';
+            }
         }
 
-        const response = !deleted
-            ? NextResponse.json(await prisma.thing.update({ where: { id: Number(id) }, data: updatedData }), { status: 200 })
-            : NextResponse.json('', { status: 200 });
+        const response = NextResponse.json(await prisma.thing.update({ where: { id: Number(id) }, data: updatedData }), { status: 200 });
 
         response.cookies.set(`voted_${id}`, 'true', {
             path: '/',
