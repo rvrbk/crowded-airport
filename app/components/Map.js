@@ -160,7 +160,7 @@ const CountryHighlight = ({ coordinates }) => {
             key={feature.properties.name}
             data={feature}
             interactive={false}
-            style={{ color: "#818cf8", weight: 2, fillColor: "#6366f1", fillOpacity: 0.35 }}
+            style={{ color: "#0d9488", weight: 2, fillColor: "#14b8a6", fillOpacity: 0.22 }}
         />
     );
 };

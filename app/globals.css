@@ -4,10 +4,10 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Light map with a soft indigo tint: recolor the OpenStreetMap tiles only (markers/popups unaffected) */
+/* Warm, neutral map so the indigo UI, airport dots and teal country highlight stand out: recolor the OpenStreetMap tiles only (markers/popups unaffected) */
 .leaflet-tile-pane {
-    filter: grayscale(1) brightness(1.05) sepia(0.5) hue-rotate(190deg) saturate(1.6);
+    filter: grayscale(1) brightness(0.98) sepia(0.1);
 }
 .leaflet-container {
-    background: #e0e7ff;
+    background: #d6d6d2;
 }
