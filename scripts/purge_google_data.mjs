@@ -10,10 +10,46 @@ dotenv.config();
  *    minutes right before their airport's PlacesImport marker, with no placeId and no adopter.
  * Then resets every airport's lastRefreshedAt so the OpenStreetMap refresh refills them.
  *
- * Dry run by default (everything runs in a transaction that is rolled back). Pass --confirm to delete.
+ * Pass --report for a read-only overview of the old rows. Dry run by default (everything runs in a transaction that is rolled back). Pass --confirm to delete.
  */
 const CONFIRM = process.argv.includes('--confirm');
+const REPORT = process.argv.includes('--report');
 const prisma = new PrismaClient();
+
+/**
+ * Read-only overview of the old rows (no placeId, not adopted): when they were created and how
+ * their creation time relates to their airport's PlacesImport marker. Used to check the import match.
+ */
+async function report() {
+    console.log('Old user rows without placeId, by creation day (top 15):');
+    console.table(await prisma.$queryRaw`
+        SELECT to_char(date_trunc('day', t."createdAt"), 'YYYY-MM-DD') AS day, COUNT(*)::int AS rows
+        FROM "Thing" t
+        WHERE t."source" = 'user' AND t."placeId" IS NULL
+          AND NOT EXISTS (SELECT 1 FROM "UserThing" u WHERE u."thing_id" = t."id")
+        GROUP BY 1 ORDER BY 2 DESC LIMIT 15`);
+
+    console.log('PlacesImport markers:');
+    console.table(await prisma.$queryRaw`
+        SELECT COUNT(*)::int AS markers, COUNT(*) FILTER (WHERE "iata" IS NULL)::int AS without_iata,
+               MIN("createdAt") AS first, MAX("createdAt") AS last
+        FROM "PlacesImport"`);
+
+    console.log('Time from each old row to the marker of its airport:');
+    console.table(await prisma.$queryRaw`
+        SELECT CASE
+                 WHEN p."id" IS NULL THEN '0 no marker for this airport'
+                 WHEN p."createdAt" < t."createdAt" THEN '1 marker before the row'
+                 WHEN p."createdAt" - t."createdAt" <= INTERVAL '15 minutes' THEN '2 within 15 min'
+                 WHEN p."createdAt" - t."createdAt" <= INTERVAL '1 day' THEN '3 within 1 day'
+                 ELSE '4 more than 1 day' END AS gap,
+               COUNT(*)::int AS rows
+        FROM "Thing" t
+        LEFT JOIN LATERAL (SELECT * FROM "PlacesImport" x WHERE x."iata" = t."iata" ORDER BY x."createdAt" LIMIT 1) p ON TRUE
+        WHERE t."source" = 'user' AND t."placeId" IS NULL
+          AND NOT EXISTS (SELECT 1 FROM "UserThing" u WHERE u."thing_id" = t."id")
+        GROUP BY 1 ORDER BY 1`);
+}
 
 class DryRun extends Error {}
 
@@ -68,7 +104,7 @@ async function main() {
     }
 }
 
-main()
+(REPORT ? report() : main())
     .catch((error) => {
         console.error(error);
         process.exitCode = 1;
