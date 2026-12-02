@@ -22,8 +22,8 @@ const MISSES_BEFORE_STALE = 2;
 const MAX_CONSECUTIVE_FAILURES = 3;
 const USER_THING_EXPIRY_DAYS = 365;
 
-const AIRPORTS_PER_RUN = Number(process.env.REFRESH_AIRPORTS_PER_RUN || 60);
-const MAX_REQUESTS_PER_RUN = Number(process.env.REFRESH_MAX_REQUESTS || 300);
+const AIRPORTS_PER_RUN = Number(process.env.REFRESH_AIRPORTS_PER_RUN || 200);
+const MAX_REQUESTS_PER_RUN = Number(process.env.REFRESH_MAX_REQUESTS || 500);
 const LAYOUTS_PER_RUN = Number(process.env.REFRESH_LAYOUTS_PER_RUN || 10);
 const PAUSE_BETWEEN_AIRPORTS_MS = Number(process.env.REFRESH_PAUSE_MS || 8000);
 const DRY_RUN = process.argv.includes('--dry-run');
@@ -33,6 +33,11 @@ const AMENITY_PATTERN = '^(restaurant|cafe|fast_food|food_court|bar|pub|biergart
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 let layoutsStored = 0;
+/** Busy airports that are refreshed before everything else on their first pass. */
+const PRIORITY_IATA = new Set((process.env.REFRESH_PRIORITY_IATA
+    || 'EBB,AMS,LHR,CDG,FRA,MAD,BCN,FCO,MUC,ZRH,VIE,CPH,DUB,IST,DXB,DOH,JFK,LAX,ORD,ATL,DFW,SFO,YYZ,MEX,GRU,SIN,HKG,ICN,NRT,HND,PEK,PVG,BKK,DEL,BOM,SYD,JNB,CPT,NBO,ADD,CAI,KGL')
+    .split(',').map((code) => code.trim().toUpperCase()));
+
 const stats = { airports: 0, requests: 0, added: 0, updated: 0, stale: 0, expired: 0, failures: 0, budgetHit: false };
 const errors = [];
 
@@ -162,7 +167,9 @@ async function pickAirports() {
             return { airport, hot, overdue: age - intervalMs, never: !airport.lastRefreshedAt };
         })
         .filter((candidate) => candidate.overdue >= 0)
-        .sort((a, b) => Number(b.hot) - Number(a.hot) || Number(b.never) - Number(a.never) || b.overdue - a.overdue)
+        .sort((a, b) => Number(b.hot) - Number(a.hot)
+            || Number(PRIORITY_IATA.has(b.airport.iata)) - Number(PRIORITY_IATA.has(a.airport.iata))
+            || Number(b.never) - Number(a.never) || b.overdue - a.overdue)
         .slice(0, AIRPORTS_PER_RUN)
         .map((candidate) => candidate.airport);
 }
