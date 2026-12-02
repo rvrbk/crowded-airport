@@ -33,13 +33,13 @@ export const metadata = {
         siteName,
         title: siteName,
         description: siteDescription,
-        images: [{ url: "/og.png", width: 1200, height: 630, alt: siteName }],
+        images: [{ url: "/og.jpg", width: 1200, height: 630, alt: siteName }],
     },
     twitter: {
         card: "summary_large_image",
         title: siteName,
         description: siteDescription,
-        images: ["/og.png"],
+        images: ["/og.jpg"],
     },
 };
 
@@ -74,7 +74,7 @@ const structuredData = {
                 price: "0",
                 priceCurrency: "USD",
             },
-            image: `${siteUrl}/og.png`,
+            image: `${siteUrl}/og.jpg`,
             isPartOf: { "@id": `${siteUrl}/#website` },
         },
     ],
