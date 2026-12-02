@@ -179,7 +179,7 @@ const Map = ({coordinates, selectedThing, similarThings, appleDevice, setLoading
     }, [selectedThing]);
 
     return (
-        <MapContainer center={[37, -50]} zoom={3} preferCanvas className="h-full w-full absolute inset-0 z-0">
+        <MapContainer center={[1.37, 32.29]} zoom={6} preferCanvas className="h-full w-full absolute inset-0 z-0">
             <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' />
             <CountryHighlight coordinates={coordinates} />
             <FlyToLocation coordinates={coordinates} />
