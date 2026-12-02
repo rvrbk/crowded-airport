@@ -24,7 +24,7 @@ export default function Home() {
     const [currentLocation, setCurrentLocation] = useState(null);
     const [message, setMessage] = useState(null);
     const [loading, setLoading] = useState(false);
-    const [appleDevice, isAppleDevice] = useState(true);
+    const [appleDevice, isAppleDevice] = useState(false);
     const [isFirstVisit, setIsFirstVisit] = useState(false);
     const [showPopup, setShowPopup] = useState(false);
     const [popupContents, setPopupContents] = useState(null);
@@ -220,7 +220,8 @@ export default function Home() {
     }, [activeForm]);
 
     useEffect(() => {
-        isAppleDevice(/iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent));
+        // iPadOS reports itself as a Mac, so tell it apart from a real Mac by its touch screen.
+        isAppleDevice(/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1));
     });
 
     useEffect(() => {
