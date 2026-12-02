@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '../../lib/prisma';
-import { fetchAirportLayout } from '../../lib/airportMap.mjs';
+import { fetchAirportLayout, isLayoutLookupRunning } from '../../lib/airportMap.mjs';
 
 export const dynamic = 'force-dynamic';
 
 const REFETCH_MS = 180 * 24 * 60 * 60 * 1000;
+const QUICK_WAIT_MS = 4000;
 
 export async function GET(request) {
     const iata = (new URL(request.url).searchParams.get('iata') || '').toUpperCase();
@@ -20,18 +21,35 @@ export async function GET(request) {
     }
 
     const fresh = airport.layoutFetchedAt && Date.now() - airport.layoutFetchedAt.getTime() < REFETCH_MS;
-    let layout = airport.layout;
 
-    if (!layout || !fresh) {
-        const fetched = await fetchAirportLayout(airport);
-
-        if (fetched) {
-            layout = fetched;
-            await prisma.airport.update({ where: { iata }, data: { layout: fetched, layoutFetchedAt: new Date() } });
-        }
+    if (fresh) {
+        return airport.layout ? respond(airport.layout) : respondNothing(false);
     }
 
-    return NextResponse.json(layout ? { available: true, ...layout } : { available: false }, {
-        headers: { 'Cache-Control': layout ? 'public, max-age=86400' : 'no-store' },
+    // Overpass can take a minute or more, so the lookup keeps running (and stores its result) after this
+    // request has answered. The page asks again while it is pending.
+    const lookup = fetchAirportLayout(airport).then(async (result) => {
+        if (result.status === 'ok') {
+            await prisma.airport.update({ where: { iata }, data: { layout: result.layout, layoutFetchedAt: new Date() } });
+        } else if (result.status === 'empty') {
+            await prisma.airport.update({ where: { iata }, data: { layoutFetchedAt: new Date() } });
+        }
+
+        return result;
     });
+    const quick = await Promise.race([lookup, new Promise((resolve) => setTimeout(() => resolve(null), QUICK_WAIT_MS))]);
+
+    if (quick?.status === 'ok') {
+        return respond(quick.layout);
+    }
+
+    return respondNothing(quick === null && isLayoutLookupRunning(iata));
+}
+
+function respond(layout) {
+    return NextResponse.json({ available: true, ...layout }, { headers: { 'Cache-Control': 'public, max-age=86400' } });
+}
+
+function respondNothing(pending) {
+    return NextResponse.json({ available: false, pending }, { headers: { 'Cache-Control': 'no-store' } });
 }

@@ -3,6 +3,7 @@ import dotenv from 'dotenv';
 import { isMailConfigured, renderMail, sendMail } from '../app/lib/mail.mjs';
 import { pathToFileURL } from 'url';
 import { queryOverpass as overpassRequest } from '../app/lib/overpass.mjs';
+import { fetchAirportLayout } from '../app/lib/airportMap.mjs';
 import { categoryFromOsmTags, categoryFromName } from '../app/lib/categories.mjs';
 
 dotenv.config();
@@ -18,10 +19,12 @@ const HOT_INTERVAL_DAYS = 7;
 const COLD_INTERVAL_DAYS = 90;
 const HOT_CLICKS_LAST_30_DAYS = 10;
 const MISSES_BEFORE_STALE = 2;
+const MAX_CONSECUTIVE_FAILURES = 3;
 const USER_THING_EXPIRY_DAYS = 365;
 
 const AIRPORTS_PER_RUN = Number(process.env.REFRESH_AIRPORTS_PER_RUN || 60);
 const MAX_REQUESTS_PER_RUN = Number(process.env.REFRESH_MAX_REQUESTS || 300);
+const LAYOUTS_PER_RUN = Number(process.env.REFRESH_LAYOUTS_PER_RUN || 10);
 const PAUSE_BETWEEN_AIRPORTS_MS = Number(process.env.REFRESH_PAUSE_MS || 8000);
 const DRY_RUN = process.argv.includes('--dry-run');
 
@@ -29,6 +32,7 @@ const AMENITY_PATTERN = '^(restaurant|cafe|fast_food|food_court|bar|pub|biergart
 
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+let layoutsStored = 0;
 const stats = { airports: 0, requests: 0, added: 0, updated: 0, stale: 0, expired: 0, failures: 0, budgetHit: false };
 const errors = [];
 
@@ -259,6 +263,38 @@ async function expireUserThings() {
           )`;
 }
 
+/**
+ * Stores the runway/terminal layout of the airports with the most amenities that do not have one yet, so a
+ * visitor does not have to wait for Overpass. A failed lookup is simply tried again on a later night.
+ */
+async function fillLayouts() {
+    if (DRY_RUN || LAYOUTS_PER_RUN <= 0) {
+        return;
+    }
+
+    const airports = await prisma.$queryRaw`
+        SELECT a."iata", a."latitude", a."longitude"
+        FROM "Airport" a
+        LEFT JOIN "Thing" t ON t."iata" = a."iata" AND t."status" = 'active'
+        WHERE a."layoutFetchedAt" IS NULL
+        GROUP BY a."iata", a."latitude", a."longitude"
+        ORDER BY COUNT(t."id") DESC, a."iata"
+        LIMIT ${LAYOUTS_PER_RUN}`;
+
+    for (const airport of airports) {
+        const result = await fetchAirportLayout(airport);
+
+        if (result.status === 'ok') {
+            await prisma.airport.update({ where: { iata: airport.iata }, data: { layout: result.layout, layoutFetchedAt: new Date() } });
+            layoutsStored++;
+        } else if (result.status === 'empty') {
+            await prisma.airport.update({ where: { iata: airport.iata }, data: { layoutFetchedAt: new Date() } });
+        }
+
+        await delay(PAUSE_BETWEEN_AIRPORTS_MS);
+    }
+}
+
 export async function refreshAmenities() {
     const run = DRY_RUN ? null : await prisma.refreshRun.create({ data: {} });
     const airports = await pickAirports();
@@ -293,7 +329,8 @@ export async function refreshAmenities() {
     }
 
     await expireUserThings();
-    console.log('Refresh finished', JSON.stringify(stats));
+    await fillLayouts().catch((error) => errors.push(`layouts: ${error.message}`));
+    console.log('Refresh finished', JSON.stringify({ ...stats, layoutsStored }));
 
     if (run) {
         await prisma.refreshRun.update({
