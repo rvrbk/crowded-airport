@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { MapContainer, TileLayer, GeoJSON, useMap, useMapEvents, Marker, Popup } from "react-leaflet";
+import { MapContainer, TileLayer, GeoJSON, useMap, useMapEvents, Marker, Popup, CircleMarker, Tooltip } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import L from "leaflet";
 import PopupContents from "./PopupContents";
@@ -60,6 +60,37 @@ const FlyToLocation = ({ coordinates }) => {
     }, [coordinates, map]);
   
     return null;
+};
+
+const AirportLayer = ({ airports, selectedAirport, onAirportClick }) => {
+    const map = useMap();
+    const [zoom, setZoom] = useState(map.getZoom());
+
+    useMapEvents({ zoomend: () => setZoom(map.getZoom()) });
+
+    // Small dots on the world view so thousands of airports stay readable; hidden once you are inside an airport.
+    if (!airports || zoom >= 15) {
+        return null;
+    }
+
+    const baseRadius = zoom < 5 ? 3 : zoom < 8 ? 5 : 7;
+
+    return airports.map((airport) => {
+        const selected = selectedAirport && selectedAirport.iata === airport.iata;
+
+        return (
+            <CircleMarker
+                key={airport.iata}
+                center={[airport.latitude, airport.longitude]}
+                radius={selected ? baseRadius + 3 : baseRadius}
+                bubblingMouseEvents={false}
+                pathOptions={{ color: "#ffffff", weight: zoom < 5 ? 1 : 2, fillColor: selected ? "#4338ca" : "#6366f1", fillOpacity: 0.85 }}
+                eventHandlers={{ click: () => onAirportClick(airport) }}
+            >
+                <Tooltip direction="top">{airport.name} ({airport.iata})</Tooltip>
+            </CircleMarker>
+        );
+    });
 };
 
 const PinPicker = ({ pinMode, onPick }) => {
@@ -134,7 +165,7 @@ const CountryHighlight = ({ coordinates }) => {
     );
 };
 
-const Map = ({coordinates, selectedThing, similarThings, appleDevice, setLoading, setMessage, pinMode, onPick, pinLocation}) => {
+const Map = ({coordinates, selectedThing, similarThings, appleDevice, setLoading, setMessage, pinMode, onPick, pinLocation, airports, selectedAirport, onAirportClick}) => {
     const selectedMarker = useRef(null);
 
     useEffect(() => {
@@ -148,10 +179,11 @@ const Map = ({coordinates, selectedThing, similarThings, appleDevice, setLoading
     }, [selectedThing]);
 
     return (
-        <MapContainer center={[37, -50]} zoom={3} className="h-full w-full absolute inset-0 z-0">
+        <MapContainer center={[37, -50]} zoom={3} preferCanvas className="h-full w-full absolute inset-0 z-0">
             <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' />
             <CountryHighlight coordinates={coordinates} />
             <FlyToLocation coordinates={coordinates} />
+            <AirportLayer airports={airports} selectedAirport={selectedAirport} onAirportClick={onAirportClick} />
             <PinPicker pinMode={pinMode} onPick={onPick} />
             {pinLocation && <Marker position={[pinLocation.lat, pinLocation.lng]} icon={pinIcon} />}
             {coordinates && selectedThing && (

@@ -118,6 +118,8 @@ export default function Home() {
         setMessage(null);
         setSelectedAirport(airport);
         setSelectedThing(null);
+        setSimilarThings([]);
+        setPinMode(false);
         setActiveForm('thing-search');
         setCoordinates({
             lat: airport.latitude,
@@ -291,6 +293,13 @@ Your contributions make it easier for everyone to navigate busy airports!</>)});
                 setMessage={setMessage} 
                 pinMode={pinMode}
                 onPick={handlePinPick}
+                airports={airports}
+                selectedAirport={selectedAirport}
+                onAirportClick={(airport) => {
+                    if (!pinMode) {
+                        handleAirportChange(airport);
+                    }
+                }}
                 pinLocation={activeForm === 'add-thing' ? currentLocation : null}
             />
             <div className={`${activeForm === 'thing' && !message ? 'hidden' : ''} fixed z-10 bottom-0 inset-x-0 p-3 bg-white/90 backdrop-blur rounded-t-2xl shadow-2xl max-h-[70dvh] overflow-y-auto sm:absolute sm:inset-auto sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:w-80 sm:max-h-none sm:overflow-visible sm:p-0 sm:bg-transparent sm:backdrop-blur-none sm:shadow-none sm:rounded-none`}>
