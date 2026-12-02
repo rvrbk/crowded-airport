@@ -1,3 +1,6 @@
+import fs from 'fs';
+import path from 'path';
+import handlebars from 'handlebars';
 import nodemailer from 'nodemailer';
 
 /**
@@ -59,4 +62,20 @@ export async function sendMail({ to, subject, html }) {
     }
 
     return result;
+}
+
+/**
+ * Renders mail-templates/<name>.hbs inside mail-templates/layout.hbs.
+ *
+ * @param {string} name template name without extension
+ * @param {object} data
+ * @returns {string} HTML
+ */
+export function renderMail(name, data) {
+    const directory = path.join(process.cwd(), 'mail-templates');
+    const environment = handlebars.create();
+
+    environment.registerPartial('layout', fs.readFileSync(path.join(directory, 'layout.hbs'), 'utf8'));
+
+    return environment.compile(fs.readFileSync(path.join(directory, `${name}.hbs`), 'utf8'))(data);
 }

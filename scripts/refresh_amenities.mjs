@@ -1,6 +1,6 @@
 import { PrismaClient } from '@prisma/client';
 import dotenv from 'dotenv';
-import { isMailConfigured, sendMail } from '../app/lib/mail.mjs';
+import { isMailConfigured, renderMail, sendMail } from '../app/lib/mail.mjs';
 import { pathToFileURL } from 'url';
 import { categoryFromOsmTags, categoryFromName } from '../app/lib/categories.mjs';
 
@@ -176,7 +176,7 @@ async function notifyAdopters(thing) {
             await sendMail({
                 to: user.email,
                 subject: `Crowded Airport | ${thing.thing} may be gone`,
-                html: `<p>Hi ${user.name},</p><p>The amenity you adopted, <strong>${thing.thing}</strong>, could not be found at the airport during the last checks. If you know it is still there, open it on the map and tap &quot;Found it!&quot; to confirm.</p>`,
+                html: renderMail('amenity-gone', { name: user.name, amenity: thing.thing, iata: thing.iata }),
             });
         } catch (error) {
             console.error(`Could not mail ${user.email}:`, error.message);

@@ -2,11 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '../../lib/prisma';
 import { allowVote } from '../../lib/voteLimit';
 import { CATEGORIES, resolveCategory } from '../../lib/categories.mjs';
-import { sendMail } from '../../lib/mail.mjs';
-import dotenv from 'dotenv';
-import fs from 'fs';
-import path from 'path';
-import handlebars from 'handlebars';
+import { renderMail, sendMail } from '../../lib/mail.mjs';
 
 export async function GET(request) {
     const { searchParams } = new URL(request.url);
@@ -121,19 +117,13 @@ export async function POST(request) {
                     }
                 });
                 
-                dotenv.config();
-
                 // Send welcome email
                 
-                const templatePath = path.join(process.cwd(), 'mail-templates', 'thanks-for-adopting.hbs');
-                const templateFile = fs.readFileSync(templatePath, 'utf8');
-                const template = handlebars.compile(templateFile);
-        
-                let message = template({
+                const message = renderMail('thanks-for-adopting', {
                     name: user.name,
                     amenity: newThing
                 });
-        
+
                 sendMail({
                     to: user.email,
                     subject: 'Crowded Airport | Your adoption',

@@ -1,10 +1,7 @@
 import { PrismaClient } from '@prisma/client';
-import { sendMail } from '../app/lib/mail.mjs';
+import { renderMail, sendMail } from '../app/lib/mail.mjs';
 import dotenv from 'dotenv';
-import fs from 'fs';
-import path from 'path';
 import { pathToFileURL } from 'url';
-import handlebars from 'handlebars';
 
 dotenv.config();
 
@@ -33,6 +30,10 @@ export async function fetchAmenitiesAndMail() {
             }
         });
 
+        if (amenities.length === 0) {
+            continue;
+        }
+
         for (const amenity of amenities) {
             let { airport } = amenity.thing;
             let { thing } = amenity;
@@ -59,11 +60,7 @@ export async function fetchAmenitiesAndMail() {
             amenity.navigationClicks = navigationClicks;
         }
 
-        const templatePath = path.join(process.cwd(), 'mail-templates', 'adoptionreport.hbs');
-        const templateFile = fs.readFileSync(templatePath, 'utf8');
-        const template = handlebars.compile(templateFile);
-
-        let message = template({
+        const message = renderMail('adoptionreport', {
             name: user.name,
             amenities: amenities
         });
