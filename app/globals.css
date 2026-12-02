@@ -28,3 +28,17 @@
         animation: none;
     }
 }
+
+/* Runway numbers on the airport overlay: plain white text on the dark runway */
+.leaflet-tooltip.runway-label {
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    color: #ffffff;
+    font-weight: 700;
+    font-size: 11px;
+    padding: 0;
+}
+.leaflet-tooltip.runway-label::before {
+    display: none;
+}

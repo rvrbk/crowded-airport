@@ -25,6 +25,8 @@ model Airport {
   altitude  Int
   timezone  String?
   lastRefreshedAt DateTime?
+  layout    Json?
+  layoutFetchedAt DateTime?
   things    Thing[]
 
   @@map("Airport")

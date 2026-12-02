@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { MapContainer, TileLayer, GeoJSON, useMap, useMapEvents, Marker, Popup, CircleMarker, Tooltip } from "react-leaflet";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { MapContainer, TileLayer, Pane, Polygon, Polyline, useMap, useMapEvents, Marker, Popup, CircleMarker, Tooltip } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import L from "leaflet";
 import PopupContents from "./PopupContents";
@@ -215,61 +215,66 @@ const PinPicker = ({ pinMode, onPick }) => {
     return null;
 };
 
-let countriesPromise = null;
-const loadCountries = () => {
-    if (!countriesPromise) {
-        countriesPromise = fetch("/countries.json").then((r) => r.json()).catch(() => null);
+const WORLD = [[-85, -540], [-85, 540], [85, 540], [85, -540]];
+
+/**
+ * The selected airport drawn on top of the map: everything outside its boundary is dimmed, and its
+ * runways, taxiways, aprons and terminals are drawn in their own colours so it stands out from the surroundings.
+ */
+const AirportOverlay = ({ layout }) => {
+    const map = useMap();
+    const [zoom, setZoom] = useState(map.getZoom());
+    // The map draws on canvas for speed (thousands of airport dots), but the few shapes of one airport are
+    // drawn as SVG: the canvas renderer did not redraw them correctly after zooming inside custom panes.
+    const dimRenderer = useMemo(() => L.svg({ pane: "airport-dim" }), []);
+    const featureRenderer = useMemo(() => L.svg({ pane: "airport-features" }), []);
+
+    useMapEvents({ zoomend: () => setZoom(map.getZoom()) });
+
+    if (!layout) {
+        return null;
     }
-    return countriesPromise;
-};
 
-const inRing = (lng, lat, ring) => {
-    let inside = false;
-    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-        const [xi, yi] = ring[i];
-        const [xj, yj] = ring[j];
-        if (yi > lat !== yj > lat && lng < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) inside = !inside;
-    }
-    return inside;
-};
-
-const inPolygon = (lng, lat, rings) =>
-    inRing(lng, lat, rings[0]) && !rings.slice(1).some((hole) => inRing(lng, lat, hole));
-
-const containsPoint = (geometry, lng, lat) =>
-    geometry.type === "Polygon"
-        ? inPolygon(lng, lat, geometry.coordinates)
-        : geometry.coordinates.some((poly) => inPolygon(lng, lat, poly));
-
-const CountryHighlight = ({ coordinates }) => {
-    const [feature, setFeature] = useState(null);
-
-    useEffect(() => {
-        let cancelled = false;
-        if (!coordinates) {
-            setFeature(null);
-            return;
-        }
-        loadCountries().then((data) => {
-            if (cancelled || !data) return;
-            setFeature(data.features.find((f) => containsPoint(f.geometry, coordinates.lng, coordinates.lat)) || null);
-        });
-        return () => { cancelled = true; };
-    }, [coordinates]);
-
-    if (!feature) return null;
+    const runwayWeight = Math.min(16, Math.max(3, (zoom - 9) * 1.8));
+    const taxiwayWeight = Math.max(1, runwayWeight / 3);
 
     return (
-        <GeoJSON
-            key={feature.properties.name}
-            data={feature}
-            interactive={false}
-            style={{ color: "#0d9488", weight: 2, fillColor: "#14b8a6", fillOpacity: 0.12 }}
-        />
+        <>
+            <Pane name="airport-dim" style={{ zIndex: 380 }}>
+                {layout.boundary.length > 0 && (
+                    <Polygon
+                        positions={[WORLD, ...layout.boundary]}
+                        interactive={false}
+                        pathOptions={{ renderer: dimRenderer, stroke: false, fillColor: "#1e1b4b", fillOpacity: 0.28 }}
+                    />
+                )}
+            </Pane>
+            <Pane name="airport-features" style={{ zIndex: 390 }}>
+                {layout.boundary.map((ring, index) => (
+                    <Polygon key={`boundary-${index}`} positions={ring} interactive={false} pathOptions={{ renderer: featureRenderer, color: "#4338ca", weight: 2, dashArray: "6 6", fill: false }} />
+                ))}
+                {layout.aprons.map((ring, index) => (
+                    <Polygon key={`apron-${index}`} positions={ring} interactive={false} pathOptions={{ renderer: featureRenderer, stroke: false, fillColor: "#a8a29e", fillOpacity: 0.65 }} />
+                ))}
+                {zoom >= 12 && layout.taxiways.map((line, index) => (
+                    <Polyline key={`taxiway-${index}`} positions={line} interactive={false} pathOptions={{ renderer: featureRenderer, color: "#78716c", weight: taxiwayWeight, lineCap: "butt" }} />
+                ))}
+                {layout.runways.map((runway, index) => (
+                    <Polyline key={`runway-${index}`} positions={runway.points} pathOptions={{ renderer: featureRenderer, color: "#292524", weight: runwayWeight, lineCap: "butt" }}>
+                        {runway.ref && zoom >= 12 && <Tooltip permanent direction="center" className="runway-label">{runway.ref}</Tooltip>}
+                    </Polyline>
+                ))}
+                {layout.terminals.map((terminal, index) => (
+                    <Polygon key={`terminal-${index}`} positions={terminal.points} pathOptions={{ renderer: featureRenderer, color: "#4338ca", weight: 1.5, fillColor: "#6366f1", fillOpacity: 0.75 }}>
+                        {terminal.name && <Tooltip sticky>{terminal.name}</Tooltip>}
+                    </Polygon>
+                ))}
+            </Pane>
+        </>
     );
 };
 
-const Map = ({coordinates, selectedThing, similarThings, appleDevice, setLoading, setMessage, pinMode, onPick, pinLocation, airports, selectedAirport, onAirportClick, aircraft}) => {
+const Map = ({coordinates, selectedThing, similarThings, appleDevice, setLoading, setMessage, pinMode, onPick, pinLocation, airports, selectedAirport, onAirportClick, aircraft, layout}) => {
     const selectedMarker = useRef(null);
 
     useEffect(() => {
@@ -285,7 +290,7 @@ const Map = ({coordinates, selectedThing, similarThings, appleDevice, setLoading
     return (
         <MapContainer center={[1.37, 32.29]} zoom={6} preferCanvas className="h-full w-full absolute inset-0 z-0">
             <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' />
-            <CountryHighlight coordinates={coordinates} />
+            <AirportOverlay layout={layout} />
             <FlyToLocation coordinates={coordinates} />
             <AirportLayer airports={airports} selectedAirport={selectedAirport} onAirportClick={onAirportClick} />
             <PlaneLayer aircraft={aircraft} />

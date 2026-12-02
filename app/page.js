@@ -9,6 +9,7 @@ import ThingSearch from './components/ThingSearch';
 import AddThing from './components/AddThing';
 import Logo from './components/Logo';
 import { useTraffic } from './lib/useTraffic';
+import { useAirportLayout } from './lib/useAirportLayout';
 
 const Map = dynamic(() => import('./components/Map'), { ssr: false });
 
@@ -30,6 +31,7 @@ export default function Home() {
     const [pinMode, setPinMode] = useState(false);
     const popupButton = useRef(null);
     const traffic = useTraffic(selectedAirport ? selectedAirport.iata : null);
+    const airportLayout = useAirportLayout(selectedAirport ? selectedAirport.iata : null);
     
     
     const handleWhereAmIClick = () => {
@@ -298,6 +300,7 @@ Your contributions make it easier for everyone to navigate busy airports!</>)});
                 onPick={handlePinPick}
                 airports={airports}
                 aircraft={traffic ? traffic.airborne : null}
+                layout={airportLayout}
                 selectedAirport={selectedAirport}
                 onAirportClick={(airport) => {
                     if (!pinMode) {

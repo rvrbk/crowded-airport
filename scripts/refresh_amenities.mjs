@@ -2,6 +2,7 @@ import { PrismaClient } from '@prisma/client';
 import dotenv from 'dotenv';
 import { isMailConfigured, renderMail, sendMail } from '../app/lib/mail.mjs';
 import { pathToFileURL } from 'url';
+import { queryOverpass as overpassRequest } from '../app/lib/overpass.mjs';
 import { categoryFromOsmTags, categoryFromName } from '../app/lib/categories.mjs';
 
 dotenv.config();
@@ -12,12 +13,6 @@ const prisma = new PrismaClient();
  * Amenities come from OpenStreetMap through the Overpass API (data © OpenStreetMap contributors, ODbL).
  * Unlike Google Places data it may be stored and shown on any map, as long as it is credited.
  */
-const OVERPASS_URLS = process.env.OVERPASS_URL
-    ? process.env.OVERPASS_URL.split(',').map((url) => url.trim())
-    : ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
-const RETRY_WAITS_MS = [15000, 30000, 60000];
-const MAX_CONSECUTIVE_FAILURES = 3;
-const USER_AGENT = 'crowded-airport/1.0 (+https://crowded-airport.com)';
 const FALLBACK_RADIUS_METERS = Number(process.env.REFRESH_RADIUS_METERS || 1500);
 const HOT_INTERVAL_DAYS = 7;
 const COLD_INTERVAL_DAYS = 90;
@@ -91,53 +86,8 @@ export function parseElements(elements) {
     return places;
 }
 
-/**
- * One Overpass request. The public servers are often "at capacity" (502/504/429), so it is retried
- * with a growing wait, alternating between the mirrors. Throws when it keeps failing, so a failure is
- * never mistaken for "no places". A response with a remark (e.g. a runtime error) is a failure too.
- */
-export async function queryOverpass(query) {
-    let lastError;
-
-    for (let attempt = 0; attempt <= RETRY_WAITS_MS.length; attempt++) {
-        if (attempt > 0) {
-            await delay(RETRY_WAITS_MS[attempt - 1]);
-        }
-
-        stats.requests++;
-        const url = OVERPASS_URLS[attempt % OVERPASS_URLS.length];
-
-        try {
-            const response = await fetch(url, {
-                method: 'POST',
-                headers: { 'User-Agent': USER_AGENT, 'Content-Type': 'application/x-www-form-urlencoded' },
-                body: new URLSearchParams({ data: query }),
-                signal: AbortSignal.timeout(120000),
-            });
-
-            if (response.ok) {
-                const body = await response.json();
-
-                if (!body.remark) {
-                    return body.elements || [];
-                }
-
-                lastError = new Error(`Overpass remark: ${String(body.remark).slice(0, 200)}`);
-            } else if (response.status === 429 || response.status >= 500) {
-                lastError = new Error(`Overpass HTTP ${response.status} (${new URL(url).host})`);
-            } else {
-                throw Object.assign(new Error(`Overpass HTTP ${response.status}`), { fatal: true });
-            }
-        } catch (error) {
-            if (error.fatal) {
-                throw error;
-            }
-
-            lastError = error;
-        }
-    }
-
-    throw lastError;
+export function queryOverpass(query) {
+    return overpassRequest(query, { onRequest: () => stats.requests++ });
 }
 
 /**
