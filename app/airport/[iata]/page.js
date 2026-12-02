@@ -178,6 +178,8 @@ export default async function AirportPage({ params }) {
 
                     <p className="mt-6 text-xs text-gray-500">
                         Locations are contributed by travellers and may be incomplete or out of date. Check airport signage when in doubt.
+                        Some locations come from{" "}
+                        <a href="https://www.openstreetmap.org/copyright" className="underline" rel="noopener">OpenStreetMap</a> (© OpenStreetMap contributors).
                     </p>
                 </article>
             </div>

@@ -1,19 +1,35 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { MapContainer, TileLayer, GeoJSON, useMap, Marker, Popup } from "react-leaflet";
+import { useEffect, useRef, useState } from "react";
+import { MapContainer, TileLayer, GeoJSON, useMap, useMapEvents, Marker, Popup } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import L from "leaflet";
 import PopupContents from "./PopupContents";
+import { getCategory, resolveCategory } from "../lib/categories.mjs";
 
-const customIcon = new L.Icon({
-    iconUrl: "https://unpkg.com/leaflet@1.7.1/dist/images/marker-icon.png",
-    iconSize: [25, 41],
-    iconAnchor: [12, 41],
-    popupAnchor: [1, -34],
-    shadowUrl: "https://unpkg.com/leaflet@1.7.1/dist/images/marker-shadow.png",
-    shadowSize: [41, 41],
-    shadowAnchor: [12, 41]
+const iconCache = {};
+
+const iconFor = (thing) => {
+    const category = getCategory(resolveCategory(thing));
+
+    if (!iconCache[category.id]) {
+        iconCache[category.id] = L.divIcon({
+            className: "",
+            html: `<div style="background:${category.color};width:34px;height:34px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center"><span style="transform:rotate(45deg);font-size:16px;line-height:1">${category.emoji}</span></div>`,
+            iconSize: [34, 34],
+            iconAnchor: [17, 34],
+            popupAnchor: [0, -34],
+        });
+    }
+
+    return iconCache[category.id];
+};
+
+const pinIcon = L.divIcon({
+    className: "",
+    html: '<div style="background:#ef4444;width:22px;height:22px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.5)"></div>',
+    iconSize: [22, 22],
+    iconAnchor: [11, 11],
 });
 
 const handleMarkerClick = async (thing) => {
@@ -39,10 +55,28 @@ const FlyToLocation = ({ coordinates }) => {
 
     useEffect(() => {
         if (coordinates) {
-            map.flyTo([coordinates.lat, coordinates.lng], coordinates.zoom, { duration: 3 });
+            map.flyTo([coordinates.lat, coordinates.lng], coordinates.zoom, { duration: 1.2 });
         }
     }, [coordinates, map]);
   
+    return null;
+};
+
+const PinPicker = ({ pinMode, onPick }) => {
+    const map = useMap();
+
+    useEffect(() => {
+        map.getContainer().style.cursor = pinMode ? "crosshair" : "";
+    }, [pinMode, map]);
+
+    useMapEvents({
+        click: (event) => {
+            if (pinMode) {
+                onPick({ lat: event.latlng.lat, lng: event.latlng.lng });
+            }
+        },
+    });
+
     return null;
 };
 
@@ -100,19 +134,34 @@ const CountryHighlight = ({ coordinates }) => {
     );
 };
 
-const Map = ({coordinates, selectedThing, similarThings, appleDevice, setLoading, setMessage}) => {
+const Map = ({coordinates, selectedThing, similarThings, appleDevice, setLoading, setMessage, pinMode, onPick, pinLocation}) => {
+    const selectedMarker = useRef(null);
+
+    useEffect(() => {
+        if (!selectedThing) {
+            return;
+        }
+
+        const timer = setTimeout(() => selectedMarker.current?.openPopup(), 1400);
+
+        return () => clearTimeout(timer);
+    }, [selectedThing]);
+
     return (
         <MapContainer center={[37, -50]} zoom={3} className="h-full w-full absolute inset-0 z-0">
             <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' />
             <CountryHighlight coordinates={coordinates} />
             <FlyToLocation coordinates={coordinates} />
+            <PinPicker pinMode={pinMode} onPick={onPick} />
+            {pinLocation && <Marker position={[pinLocation.lat, pinLocation.lng]} icon={pinIcon} />}
             {coordinates && selectedThing && (
                 <Marker 
+                    ref={selectedMarker}
                     eventHandlers={{
                         click: () => handleMarkerClick(selectedThing)
                     }}
                     position={[coordinates.lat, coordinates.lng]} 
-                    icon={customIcon}
+                    icon={iconFor(selectedThing)}
                 >
                     <Popup>
                         <PopupContents 
@@ -124,15 +173,14 @@ const Map = ({coordinates, selectedThing, similarThings, appleDevice, setLoading
                     </Popup>
                 </Marker>
             )}
-            {similarThings && similarThings.map((thing) => (
+            {similarThings && similarThings.filter((thing) => !selectedThing || thing.id !== selectedThing.id).map((thing) => (
                 <Marker
                     eventHandlers={{
                         click: () => handleMarkerClick(thing)
                     }} 
-                    onClick={handleMarkerClick} 
                     key={thing.id} 
                     position={[thing.latitude, thing.longitude]} 
-                    icon={customIcon}
+                    icon={iconFor(thing)}
                 >
                     <Popup>
                         <PopupContents 

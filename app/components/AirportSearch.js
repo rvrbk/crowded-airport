@@ -9,7 +9,7 @@ export default function AirportSearch({ airports, selectedAirport, handleAirport
             data.iata.toLowerCase().includes(query.toLowerCase()) ||
             data.icao.toLowerCase().includes(query.toLowerCase()) ||
             data.country.toLowerCase().includes(query.toLowerCase()) ||
-            data.city.toLowerCase().includes(query.toLowerCase())
+            (data.city || '').toLowerCase().includes(query.toLowerCase())
         );
     };
 
@@ -23,7 +23,7 @@ export default function AirportSearch({ airports, selectedAirport, handleAirport
                 onChange={handleAirportChange}
                 placeholder="Airport..."
                 className="w-full shadow-xl mb-3 border color-black border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                getOptionLabel={(option) => `${option.name} (${option.iata})`}
+                getOptionLabel={(option) => `${option.name} (${option.iata})${option.city ? `, ${option.city}` : ''}`}
                 getOptionValue={(option) => option.iata}
             />
             <button

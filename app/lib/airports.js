@@ -10,6 +10,7 @@ function activeThingsFilter() {
     const now = new Date();
 
     return {
+        status: 'active',
         OR: [
             { fromDate: { lte: now }, tillDate: { gte: now } },
             { fromDate: null, tillDate: null },

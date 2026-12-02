@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react';
-import { MapPinIcon, ArrowLeftIcon } from '@heroicons/react/24/solid';
+import { MapPinIcon, MapIcon, ArrowLeftIcon } from '@heroicons/react/24/solid';
 import haversine from 'haversine-distance';
+import { CATEGORIES, categoryFromName } from '../lib/categories.mjs';
 
-export default function AddThing({ setActiveForm, currentLocation, setCurrentLocation, isFirstVisit, setIsFirstVisit, setLoading, selectedAirport, setCoordinates, activeForm, setMessage, setPopupContents, setShowPopup }) {
+export default function AddThing({ things, pinMode, setPinMode, setActiveForm, currentLocation, setCurrentLocation, isFirstVisit, setIsFirstVisit, setLoading, selectedAirport, setCoordinates, activeForm, setMessage, setPopupContents, setShowPopup }) {
     const [userName, setUserName] = useState('');
     const [userEmail, setUserEmail] = useState('');
     const [dateFrom, setDateFrom] = useState('');
@@ -12,6 +13,7 @@ export default function AddThing({ setActiveForm, currentLocation, setCurrentLoc
     const [iWantToAdoptChecked, setIwantToAdoptChecked] = useState(false);
     const [temporaryChecked, setTemporaryChecked] = useState(false);
     const [thingTitle, setThingTitle] = useState('');
+    const [category, setCategory] = useState('');
 
     const handleUserEmailInput = async (value) => {
         setUserEmail(value);
@@ -114,7 +116,7 @@ export default function AddThing({ setActiveForm, currentLocation, setCurrentLoc
         if (!currentLocation) {
             setMessage({
                 type: 'error',
-                message: 'Please provide a location'
+                message: 'Please set a location: use the pin button for your position, or the map button to tap it on the map.'
             });
 
             return;
@@ -133,7 +135,11 @@ export default function AddThing({ setActiveForm, currentLocation, setCurrentLoc
                 body.longitude = currentLocation.lng;
             }
 
-            if (temporaryChecked) {
+            if (category) {
+                body.category = category;
+            }
+
+            if (temporaryChecked && isoDateFrom && isoDateTill) {
                 body.fromDate = isoDateFrom;
                 body.tillDate = isoDateTill;
             }
@@ -155,6 +161,8 @@ export default function AddThing({ setActiveForm, currentLocation, setCurrentLoc
         
             if (response.ok) {
                 setThingTitle('');
+                setCategory('');
+                setPinMode(false);
                 setCurrentLocation(null);
                 setUserName('');
                 setUserEmail('');
@@ -170,7 +178,7 @@ export default function AddThing({ setActiveForm, currentLocation, setCurrentLoc
             } else {
                 setMessage({
                     type: 'error',
-                    message: 'An error occured'
+                    message: 'Could not save this amenity. Check your connection and try again.'
                 });
             } 
         } catch (error) {
@@ -179,7 +187,7 @@ export default function AddThing({ setActiveForm, currentLocation, setCurrentLoc
             console.error('Error saving thing:', error);
             setMessage({
                 type: 'error',
-                message: 'An error occured'
+                message: 'Could not save this amenity. Check your connection and try again.'
             });
         }
     };
@@ -194,14 +202,38 @@ export default function AddThing({ setActiveForm, currentLocation, setCurrentLoc
 
                 storeThing();
             }}>
-            <input placeholder="Amenity..." required onInput={(e) => setThingTitle(e.target.value)} value={thingTitle} className="w-full shadow-xl mb-3 px-4 py-2 border color-black border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <input placeholder="Amenity..." list="known-amenities" required onInput={(e) => {
+                setThingTitle(e.target.value);
+
+                if (!category) {
+                    setCategory(categoryFromName(e.target.value) || '');
+                }
+            }} value={thingTitle} className="w-full shadow-xl mb-3 px-4 py-2 border color-black border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <datalist id="known-amenities">
+                {[...new Set((things || []).map((known) => known.thing))].slice(0, 200).map((name) => <option key={name} value={name} />)}
+            </datalist>
+            <select
+                aria-label="Category"
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                className="w-full shadow-xl mb-3 px-4 py-2 border bg-white border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            >
+                <option value="">Category (optional)</option>
+                {CATEGORIES.map((option) => <option key={option.id} value={option.id}>{option.emoji} {option.label}</option>)}
+            </select>
             <div className="flex items-center mb-3 overflow-hidden w-full shadow-xl border color-black border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                <input required placeholder="Your current location..." value={currentLocation != null ? `${currentLocation.lat}, ${currentLocation.lng}` : ''} readOnly className="flex-grow px-4 py-2 outline-none" />
-                <button type="button" onClick={handleLocationClick} className="bg-indigo-500 text-white px-4 py-[10px] flex items-center justify-center hover:bg-indigo-600 focus:outline-none">
+                <input required placeholder="Where is it?" value={currentLocation != null ? 'Location set ✓' : ''} readOnly className="flex-grow px-4 py-2 outline-none" />
+                <button type="button" aria-label="Use my current location" title="Use my current location" onClick={handleLocationClick} className="bg-indigo-500 text-white px-4 py-[10px] flex items-center justify-center hover:bg-indigo-600 focus:outline-none">
                     <MapPinIcon className="h-5 w-5" />
                 </button>
+                <button type="button" aria-label="Pick on the map" title="Pick on the map" aria-pressed={pinMode} onClick={() => {
+                    setPinMode(!pinMode);
+                    setMessage(pinMode ? null : { type: 'info', message: 'Tap the map where it is.' });
+                }} className={`${pinMode ? 'bg-indigo-700' : 'bg-indigo-500'} text-white px-4 py-[10px] flex items-center justify-center border-l border-indigo-400 hover:bg-indigo-600 focus:outline-none`}>
+                    <MapIcon className="h-5 w-5" />
+                </button>
             </div>
-            <div class="mb-3">
+            <div className="mb-3">
                 <label>
                     <input
                         type="checkbox"
@@ -213,24 +245,24 @@ export default function AddThing({ setActiveForm, currentLocation, setCurrentLoc
                 </label>
             </div>
             {temporaryChecked && (<> 
-                <div class="mb-3 flex justify-between">
-                    <label class="flex items-center">From</label>
+                <div className="mb-3 flex justify-between">
+                    <label className="flex items-center">From</label>
                     <input 
                         type="date"   
                         onChange={(e) => {
                             setDateFrom(e.target.value);
-                            setIsoDateFrom(e.target.valueAsDate.toISOString());
+                            setIsoDateFrom(e.target.valueAsDate ? e.target.valueAsDate.toISOString() : '');
                         }}
                         value={dateFrom}
                         className="w-4/5 shadow-xl px-4 py-2 border color-black border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
                 </div>
-                <div class="mb-3 flex justify-between">
-                    <label class="flex items-center">Till</label>
+                <div className="mb-3 flex justify-between">
+                    <label className="flex items-center">Till</label>
                     <input 
                         type="date"   
                         onChange={(e) => {
                             setDateTill(e.target.value);
-                            setIsoDateTill(e.target.valueAsDate.toISOString());
+                            setIsoDateTill(e.target.valueAsDate ? e.target.valueAsDate.toISOString() : '');
                         }}
                         value={dateTill}
                         className="w-4/5 shadow-xl px-4 py-2 border color-black border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
@@ -248,7 +280,7 @@ export default function AddThing({ setActiveForm, currentLocation, setCurrentLoc
                 </label>
                 <button 
                     type="button"
-                    class="ml-2 bg-indigo-500 text-white border-2 border-white rounded-full h-6 w-6 flex items-center justify-center shadow-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" 
+                    className="ml-2 bg-indigo-500 text-white border-2 border-white rounded-full h-6 w-6 flex items-center justify-center shadow-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" 
                     aria-label="Help"
                     onClick={handleAdoptionHelpClick}
                 >?</button>
@@ -261,6 +293,7 @@ export default function AddThing({ setActiveForm, currentLocation, setCurrentLoc
                 <button 
                     onClick={() => {
                         setMessage(null);
+                        setPinMode(false);
                         setActiveForm('thing-search');
                     }}
                     type="button" 

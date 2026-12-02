@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { ArrowLeftIcon } from '@heroicons/react/24/solid';
 import haversine from 'haversine-distance';
 import dynamic from 'next/dynamic'
@@ -25,6 +25,8 @@ export default function Home() {
     const [isFirstVisit, setIsFirstVisit] = useState(false);
     const [showPopup, setShowPopup] = useState(false);
     const [popupContents, setPopupContents] = useState(null);
+    const [pinMode, setPinMode] = useState(false);
+    const popupButton = useRef(null);
     
     
     const handleWhereAmIClick = () => {
@@ -36,28 +38,27 @@ export default function Home() {
             navigator.geolocation.getCurrentPosition((position) => {
                 setLoading(false);
 
-                let airportCoordinates = null;
-                let distanceInMeters = 0;
-                let distanceInMiles = 0;
-
+                const isProduction = process.env.NEXT_PUBLIC_ENVIRONMENT === 'production';
                 let atAirport = null;
+                let nearest = Infinity;
 
-                airports.map((airport) => {
-                    airportCoordinates = { lat: airport.latitude, lng: airport.longitude };
-                    distanceInMeters = haversine(position.coords, airportCoordinates);
-                    distanceInMiles = distanceInMeters / 1609.34;
+                airports.forEach((airport) => {
+                    const distanceInMiles = haversine(position.coords, { lat: airport.latitude, lng: airport.longitude }) / 1609.34;
 
-                    // // 8 miles is the size of Atlanta airport, one of the biggest airports in the world
-                    if (process.env.NEXT_PUBLIC_ENVIRONMENT  === 'production' && distanceInMiles <= 8 || process.env.NEXT_PUBLIC_ENVIRONMENT  !== 'production') {
-                        setCurrentLocation({
-                            lat: position.coords.latitude,
-                            lng: position.coords.longitude,
-                        });
-
+                    // 8 miles is the size of Atlanta airport, one of the biggest airports in the world
+                    if ((!isProduction || distanceInMiles <= 8) && distanceInMiles < nearest) {
+                        nearest = distanceInMiles;
                         atAirport = airport;
-                        handleAirportChange(atAirport);
                     }
                 });
+
+                if (atAirport) {
+                    setCurrentLocation({
+                        lat: position.coords.latitude,
+                        lng: position.coords.longitude,
+                    });
+                    handleAirportChange(atAirport);
+                }
 
                 if (atAirport) {
                     setMessage({
@@ -73,6 +74,13 @@ export default function Home() {
                 }
             }, (error) => {
                 console.warn(error);
+                setLoading(false);
+                setMessage({
+                    type: 'error',
+                    message: error.code === 1
+                        ? 'Location access is blocked. Allow it in your browser settings, or pick an airport from the list.'
+                        : 'Could not find your location. Pick an airport from the list instead.'
+                });
             });
         }
     }  
@@ -94,14 +102,14 @@ export default function Home() {
             } else {
                 setMessage({
                     type: 'error',
-                    message: 'An error occured'
+                    message: 'Could not load the data. Check your connection and try again.'
                 });
             } 
         } catch (error) {
             console.error('Error getting things:', error);
             setMessage({
                 type: 'error',
-                message: 'An error occured'
+                message: 'Could not load the data. Check your connection and try again.'
             });
         }
     }
@@ -135,14 +143,14 @@ export default function Home() {
             } else {
                 setMessage({
                     type: 'error',
-                    message: 'An error occured'
+                    message: 'Could not load the data. Check your connection and try again.'
                 });
             } 
         } catch (error) {
             console.error('Error getting things:', error);
             setMessage({
                 type: 'error',
-                message: 'An error occured'
+                message: 'Could not load the data. Check your connection and try again.'
             });
         }
         
@@ -178,11 +186,11 @@ export default function Home() {
                         handleAirportChange(requestedAirport);
                     }
                 } else {
-                    setMessage('Failed to get data');
+                    setMessage({ type: 'error', message: 'Could not load the airports. Please refresh the page.' });
                 } 
             } catch (error) {
                 console.error('Error getting data:', error);
-                setMessage('An error occurred');
+                setMessage({ type: 'error', message: 'Could not load the airports. Please refresh the page.' });
             }
         }
 
@@ -216,6 +224,19 @@ export default function Home() {
         }
     }, []);
 
+    const handlePinPick = (location) => {
+        const distanceInMiles = haversine({ latitude: location.lat, longitude: location.lng }, { latitude: selectedAirport.latitude, longitude: selectedAirport.longitude }) / 1609.34;
+
+        if (process.env.NEXT_PUBLIC_ENVIRONMENT === 'production' && distanceInMiles > 8) {
+            setMessage({ type: 'error', message: `That is too far from ${selectedAirport.name}. Tap closer to the airport.` });
+            return;
+        }
+
+        setCurrentLocation(location);
+        setPinMode(false);
+        setMessage({ type: 'success', message: 'Location set. Fill in the rest and save.' });
+    };
+
     const handleBuyMeACoffeeClick = () => {
         window.open('https://buymeacoffee.com/rvrbkdev4', '_blank');
     };
@@ -233,6 +254,24 @@ Your contributions make it easier for everyone to navigate busy airports!</>)});
     };
 
     const closePopup = () => setShowPopup(false);
+
+    useEffect(() => {
+        if (!showPopup) {
+            return;
+        }
+
+        popupButton.current?.focus();
+
+        const onKeyDown = (event) => {
+            if (event.key === 'Escape') {
+                setShowPopup(false);
+            }
+        };
+
+        window.addEventListener('keydown', onKeyDown);
+
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [showPopup]);
 
     return (
         <div className={`flex items-center justify-center h-dvh bg-gray-100`}>
@@ -254,8 +293,11 @@ Your contributions make it easier for everyone to navigate busy airports!</>)});
                 appleDevice={appleDevice}
                 setLoading={setLoading}
                 setMessage={setMessage} 
+                pinMode={pinMode}
+                onPick={handlePinPick}
+                pinLocation={activeForm === 'add-thing' ? currentLocation : null}
             />
-            <div className="w-full max-w-xs">
+            <div className={`${activeForm === 'thing' && !message ? 'hidden' : ''} ${activeForm === 'thing' ? 'sm:top-16' : 'sm:top-4'} fixed z-10 bottom-0 inset-x-0 p-3 bg-white/90 backdrop-blur rounded-t-2xl shadow-2xl max-h-[70dvh] overflow-y-auto sm:absolute sm:inset-x-auto sm:left-4 sm:bottom-auto sm:w-80 sm:rounded-2xl`}>
                 <div className="relative">
                     <div className={`${!message ? 'hidden' : ''} text-center max-w-md mx-auto mb-3 p-2 ${message ? message.type === 'error' ? 'bg-red-100 text-red-700 border-red-400' : message.type === 'info' ? 'bg-indigo-100 text-indigo-700 border-indigo-400' : 'bg-green-100 text-green-700 border-green-400' : ''} border rounded-md shadow-xl`}>
                         <p>{ message ? message.message : '' }</p>
@@ -275,8 +317,12 @@ Your contributions make it easier for everyone to navigate busy airports!</>)});
                         selectedThing={selectedThing}
                         handleThingChange={handleThingChange}
                         setActiveForm={setActiveForm}
+                        currentLocation={currentLocation}
                     />}
                     {activeForm === 'add-thing' && <AddThing 
+                        things={things}
+                        pinMode={pinMode}
+                        setPinMode={setPinMode}
                         setActiveForm={setActiveForm}
                         currentLocation={currentLocation}
                         setCurrentLocation={setCurrentLocation}
@@ -300,16 +346,17 @@ Your contributions make it easier for everyone to navigate busy airports!</>)});
                         setSimilarThings([]);
                         setActiveForm('thing-search');
                     }}
-                    className="absolute bottom-4 left-4 bg-indigo-500 text-white px-3 py-2 rounded-md flex items-center shadow-xl hover:bg-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="absolute z-10 top-4 left-4 bg-indigo-500 text-white px-3 py-2 rounded-md flex items-center shadow-xl hover:bg-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 >
                     <ArrowLeftIcon className="h-5 w-5 mr-1" />
                     <span>Back</span>
                 </button>
             </div>
-            <div className="absolute flex space-x-1 top-4 right-4">
+            <div className="absolute z-10 flex space-x-1 top-4 right-4">
                 <button 
                     className={`bg-yellow-400 text-white border-2 border-white rounded-full h-8 w-8 flex items-center justify-center shadow-xl focus:outline-none focus:ring-2 focus:ring-yellow-400 ${isFirstVisit ? 'animate-buzz' : ''}`}
-                    aria-label="Help"
+                    aria-label="Buy me a coffee"
+                    title="Buy me a coffee"
                     onClick={handleBuyMeACoffeeClick}
                 >
                     <svg 
@@ -330,11 +377,12 @@ Your contributions make it easier for everyone to navigate busy airports!</>)});
             </div>
 
             {showPopup && (
-                <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-                    <div className="bg-white p-6 rounded-md shadow-lg max-w-sm w-full text-center">
-                        <h2 className="text-lg font-semibold mb-2">{popupContents.title}</h2>
+                <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50" onClick={closePopup}>
+                    <div role="dialog" aria-modal="true" aria-labelledby="popup-title" onClick={(event) => event.stopPropagation()} className="bg-white p-6 rounded-md shadow-lg max-w-sm w-full text-center">
+                        <h2 id="popup-title" className="text-lg font-semibold mb-2">{popupContents.title}</h2>
                         <p className="text-gray-700 mb-4">{popupContents.contents}</p>
                         <button
+                            ref={popupButton}
                             onClick={closePopup}
                             className="mt-4 bg-indigo-500 text-white px-4 py-2 rounded-md shadow hover:bg-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                         >

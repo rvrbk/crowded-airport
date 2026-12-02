@@ -51,6 +51,7 @@ model Thing {
   status            String             @default("active")
   lastVerifiedAt    DateTime?
   missedRefreshes   Int                @default(0)
+  category          String?
 
   @@index([iata, status])
   @@map("Thing")
@@ -120,4 +121,21 @@ model UserThing {
   createdAt DateTime @default(now())
 
   @@map("UserThing")
+}
+
+model RefreshRun {
+  id          Int       @id @default(autoincrement())
+  startedAt   DateTime  @default(now())
+  finishedAt  DateTime?
+  airports    Int       @default(0)
+  requests    Int       @default(0)
+  added       Int       @default(0)
+  updated     Int       @default(0)
+  stale       Int       @default(0)
+  expired     Int       @default(0)
+  failures    Int       @default(0)
+  budgetHit   Boolean   @default(false)
+  errors      String?
+
+  @@map("RefreshRun")
 }

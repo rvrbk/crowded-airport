@@ -1,32 +1,175 @@
 import { PrismaClient } from '@prisma/client';
 import dotenv from 'dotenv';
-import haversine from 'haversine-distance';
+import sgMail from '@sendgrid/mail';
 import { pathToFileURL } from 'url';
+import { categoryFromOsmTags, categoryFromName } from '../app/lib/categories.mjs';
 
 dotenv.config();
 
 const prisma = new PrismaClient();
 
-const PLACE_TYPES = [
-    'restaurant', 'bar', 'cafe', 'bakery', 'store', 'clothing_store', 'convenience_store',
-    'car_rental', 'bus_station', 'subway_station', 'train_station'
-];
-const RADIUS_METERS = 1500;
+/**
+ * Amenities come from OpenStreetMap through the Overpass API (data © OpenStreetMap contributors, ODbL).
+ * Unlike Google Places data it may be stored and shown on any map, as long as it is credited.
+ */
+const OVERPASS_URL = process.env.OVERPASS_URL || 'https://overpass-api.de/api/interpreter';
+const USER_AGENT = 'crowded-airport/1.0 (+https://crowded-airport.com)';
+const FALLBACK_RADIUS_METERS = Number(process.env.REFRESH_RADIUS_METERS || 1500);
 const HOT_INTERVAL_DAYS = 7;
 const COLD_INTERVAL_DAYS = 90;
 const HOT_CLICKS_LAST_30_DAYS = 10;
 const MISSES_BEFORE_STALE = 2;
 const USER_THING_EXPIRY_DAYS = 365;
-const ADOPT_DISTANCE_METERS = 75;
 
-const AIRPORTS_PER_RUN = Number(process.env.REFRESH_AIRPORTS_PER_RUN || 25);
-const MAX_PAGES_PER_TYPE = Number(process.env.REFRESH_MAX_PAGES || 2);
-const MAX_REQUESTS_PER_RUN = Number(process.env.REFRESH_MAX_REQUESTS || 500);
+const AIRPORTS_PER_RUN = Number(process.env.REFRESH_AIRPORTS_PER_RUN || 60);
+const MAX_REQUESTS_PER_RUN = Number(process.env.REFRESH_MAX_REQUESTS || 200);
+const PAUSE_BETWEEN_AIRPORTS_MS = Number(process.env.REFRESH_PAUSE_MS || 5000);
 const DRY_RUN = process.argv.includes('--dry-run');
+
+const AMENITY_PATTERN = '^(restaurant|cafe|fast_food|food_court|bar|pub|biergarten|ice_cream|toilets|lounge|pharmacy|car_rental|taxi|bus_station|ferry_terminal|atm|bureau_de_change|post_office|charging_station|lost_property|left_luggage)$';
 
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const stats = { airports: 0, requests: 0, added: 0, updated: 0, adopted: 0, closed: 0, stale: 0, expired: 0 };
+const stats = { airports: 0, requests: 0, added: 0, updated: 0, stale: 0, expired: 0, failures: 0, budgetHit: false };
+const errors = [];
+
+if (process.env.SENDGRID_API_KEY) {
+    sgMail.setApiKey(process.env.SENDGRID_API_KEY);
+}
+
+const SELECTORS = `
+  nwr[amenity~"${AMENITY_PATTERN}"]%AREA%;
+  nwr[shop]%AREA%;
+  nwr[tourism=information]%AREA%;
+  nwr[highway=bus_stop]%AREA%;
+  nwr[railway~"^(station|subway_entrance)$"]%AREA%;
+  nwr[public_transport=station]%AREA%;`;
+
+/**
+ * Overpass QL for everything inside the airport's own OpenStreetMap area (found by IATA code), or,
+ * with `radius`, everything within that many metres of the airport's coordinates.
+ *
+ * @param {{ iata: string, latitude: number, longitude: number }} airport
+ * @param {number | null} radius
+ */
+export function buildQuery(airport, radius = null) {
+    if (radius) {
+        const around = `(around:${radius},${airport.latitude},${airport.longitude})`;
+
+        return `[out:json][timeout:60];(${SELECTORS.replaceAll('%AREA%', around)});out center tags;`;
+    }
+
+    return `[out:json][timeout:60];area["aeroway"="aerodrome"]["iata"="${airport.iata.replace(/[^A-Z0-9]/gi, '')}"]->.a;(${SELECTORS.replaceAll('%AREA%', '(area.a)')});out center tags;`;
+}
+
+const FALLBACK_NAMES = { toilets: 'Toilets', atm: 'ATM', information: 'Information desk', bureau_de_change: 'Currency exchange', post_office: 'Post office', lost_property: 'Lost property', left_luggage: 'Left luggage', charging_station: 'Charging station', lounge: 'Lounge', pharmacy: 'Pharmacy', taxi: 'Taxis', car_rental: 'Car rental' };
+
+/**
+ * Turns Overpass elements into places with a stable id, a name, a position and a category.
+ * Elements without a usable name are dropped.
+ *
+ * @param {{ type: string, id: number, lat?: number, lon?: number, center?: { lat: number, lon: number }, tags?: Record<string, string> }[]} elements
+ * @returns {Map<string, { id: string, name: string, latitude: number, longitude: number, category: string | null }>}
+ */
+export function parseElements(elements) {
+    const places = new Map();
+
+    for (const element of elements) {
+        const tags = element.tags || {};
+        const latitude = element.lat ?? element.center?.lat;
+        const longitude = element.lon ?? element.center?.lon;
+        const name = (tags.name || tags['name:en'] || FALLBACK_NAMES[tags.amenity] || (tags.tourism === 'information' ? FALLBACK_NAMES.information : '') || '').trim();
+
+        if (!name || latitude === undefined || longitude === undefined) {
+            continue;
+        }
+
+        const id = `osm:${element.type}/${element.id}`;
+        places.set(id, { id, name, latitude, longitude, category: categoryFromOsmTags(tags) || categoryFromName(name) });
+    }
+
+    return places;
+}
+
+/**
+ * One Overpass request, retried once on rate limits and timeouts. Throws when it keeps failing, so a
+ * failure is never mistaken for "no places". A response with a remark (e.g. a runtime error) is a failure too.
+ */
+async function queryOverpass(query) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+        stats.requests++;
+
+        const response = await fetch(OVERPASS_URL, {
+            method: 'POST',
+            headers: { 'User-Agent': USER_AGENT, 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: new URLSearchParams({ data: query }),
+            signal: AbortSignal.timeout(90000),
+        });
+
+        if (response.ok) {
+            const body = await response.json();
+
+            if (!body.remark) {
+                return body.elements || [];
+            }
+
+            throw new Error(`Overpass remark: ${String(body.remark).slice(0, 200)}`);
+        }
+
+        const retryable = response.status === 429 || response.status === 504 || response.status >= 500;
+
+        if (!retryable || attempt === 1) {
+            throw new Error(`Overpass HTTP ${response.status}`);
+        }
+
+        await delay(30000);
+    }
+}
+
+/**
+ * Places for an airport: inside its OSM area when it has one, else around its coordinates.
+ * Returns null when the request budget ran out.
+ */
+async function fetchPlaces(airport) {
+    if (stats.requests >= MAX_REQUESTS_PER_RUN) {
+        stats.budgetHit = true;
+        console.warn('Request budget reached.');
+        return null;
+    }
+
+    let elements = await queryOverpass(buildQuery(airport));
+
+    if (elements.length === 0 && stats.requests < MAX_REQUESTS_PER_RUN) {
+        await delay(PAUSE_BETWEEN_AIRPORTS_MS);
+        elements = await queryOverpass(buildQuery(airport, FALLBACK_RADIUS_METERS));
+    }
+
+    return parseElements(elements);
+}
+
+/**
+ * Tell everyone who adopted a thing that it could not be found any more.
+ */
+async function notifyAdopters(thing) {
+    if (DRY_RUN || !process.env.SENDGRID_API_KEY) {
+        return;
+    }
+
+    const adopters = await prisma.userThing.findMany({ where: { thing_id: thing.id }, include: { user: true } });
+
+    for (const { user } of adopters) {
+        try {
+            await sgMail.send({
+                to: user.email,
+                from: 'noreply@crowded-airport.com',
+                subject: `Crowded Airport | ${thing.thing} may be gone`,
+                html: `<p>Hi ${user.name},</p><p>The amenity you adopted, <strong>${thing.thing}</strong>, could not be found at the airport during the last checks. If you know it is still there, open it on the map and tap &quot;Found it!&quot; to confirm.</p>`,
+            });
+        } catch (error) {
+            console.error(`Could not mail ${user.email}:`, error.message);
+        }
+    }
+}
 
 /**
  * Pick the airports that are due, hot ones (recently clicked) first, never-refreshed next, then oldest.
@@ -57,63 +200,6 @@ async function pickAirports() {
         .map((candidate) => candidate.airport);
 }
 
-/**
- * Fetch every place of every type around the airport. Returns null if any request failed,
- * so a partial result is never used to mark things as missing.
- */
-async function fetchPlaces(airport) {
-    const places = new Map();
-
-    for (const type of PLACE_TYPES) {
-        let pageToken = null;
-
-        for (let page = 0; page < MAX_PAGES_PER_TYPE; page++) {
-            if (stats.requests >= MAX_REQUESTS_PER_RUN) {
-                console.warn('Request budget reached.');
-                return null;
-            }
-
-            const params = new URLSearchParams({ key: process.env.GOOGLE_PLACES_API_KEY });
-
-            if (pageToken) {
-                params.set('pagetoken', pageToken);
-                await delay(2000);
-            } else {
-                params.set('location', `${airport.latitude},${airport.longitude}`);
-                params.set('radius', String(RADIUS_METERS));
-                params.set('type', type);
-            }
-
-            stats.requests++;
-            const response = await fetch(`https://maps.googleapis.com/maps/api/place/nearbysearch/json?${params}`);
-
-            if (!response.ok) {
-                console.error(`HTTP ${response.status} for ${airport.iata} (${type})`);
-                return null;
-            }
-
-            const body = await response.json();
-
-            if (body.status !== 'OK' && body.status !== 'ZERO_RESULTS') {
-                console.error(`Places status ${body.status} for ${airport.iata} (${type})`);
-                return null;
-            }
-
-            for (const place of body.results || []) {
-                places.set(place.place_id, place);
-            }
-
-            pageToken = body.next_page_token || null;
-
-            if (!pageToken) {
-                break;
-            }
-        }
-    }
-
-    return places;
-}
-
 async function refreshAirport(airport) {
     const places = await fetchPlaces(airport);
 
@@ -124,44 +210,23 @@ async function refreshAirport(airport) {
 
     const existing = await prisma.thing.findMany({ where: { iata: airport.iata } });
     const byPlaceId = new Map(existing.filter((t) => t.placeId).map((t) => [t.placeId, t]));
-    const legacy = existing.filter((t) => !t.placeId && t.source === 'user');
-    const adoptedIds = new Set();
     const now = new Date();
 
     for (const [placeId, place] of places) {
-        const latitude = parseFloat(place.geometry.location.lat);
-        const longitude = parseFloat(place.geometry.location.lng);
-        const closed = place.business_status === 'CLOSED_PERMANENTLY';
-        let thing = byPlaceId.get(placeId);
+        const thing = byPlaceId.get(placeId);
 
-        if (!thing) {
-            // Adopt an old import (no place id yet): same name, within a few metres.
-            thing = legacy.find((t) =>
-                !adoptedIds.has(t.id) &&
-                t.thing.trim().toLowerCase() === place.name.trim().toLowerCase() &&
-                haversine({ latitude: t.latitude, longitude: t.longitude }, { latitude, longitude }) <= ADOPT_DISTANCE_METERS
-            );
-
-            if (thing) {
-                adoptedIds.add(thing.id);
-                stats.adopted++;
-            }
-        }
-
+        // A thing users voted away stays hidden, otherwise the refresh would bring it straight back.
         const data = {
             thing: place.name,
-            latitude,
-            longitude,
+            category: place.category,
+            latitude: place.latitude,
+            longitude: place.longitude,
             placeId,
-            source: 'google',
-            status: closed ? 'closed' : 'active',
+            source: 'osm',
+            status: thing?.status === 'disputed' ? 'disputed' : 'active',
             lastVerifiedAt: now,
             missedRefreshes: 0,
         };
-
-        if (closed) {
-            stats.closed++;
-        }
 
         if (DRY_RUN) {
             thing ? stats.updated++ : stats.added++;
@@ -177,8 +242,8 @@ async function refreshAirport(airport) {
         }
     }
 
-    // Google-sourced things that did not show up: stale after repeated misses.
-    const missing = existing.filter((t) => t.source === 'google' && t.placeId && !places.has(t.placeId) && t.status === 'active');
+    // OpenStreetMap things that did not show up: stale after repeated misses.
+    const missing = existing.filter((t) => t.source === 'osm' && t.placeId && !places.has(t.placeId) && t.status === 'active');
 
     for (const thing of missing) {
         const misses = thing.missedRefreshes + 1;
@@ -190,6 +255,10 @@ async function refreshAirport(airport) {
 
         if (!DRY_RUN) {
             await prisma.thing.update({ where: { id: thing.id }, data: { missedRefreshes: misses, status } });
+
+            if (status === 'stale') {
+                await notifyAdopters(thing);
+            }
         }
     }
 
@@ -209,18 +278,15 @@ async function expireUserThings() {
     stats.expired = await prisma.$executeRaw`
         UPDATE "Thing" t SET "status" = 'stale'
         WHERE t."source" = 'user' AND t."status" = 'active'
-          AND COALESCE(t."lastVerifiedAt", t."createdAt") < NOW() - make_interval(days => ${USER_THING_EXPIRY_DAYS})
+          AND COALESCE(t."lastVerifiedAt", t."createdAt") < NOW() - make_interval(days => ${USER_THING_EXPIRY_DAYS}::int)
           AND NOT EXISTS (
               SELECT 1 FROM "MarkerClicks" m
-              WHERE m."thing_id" = t."id" AND m."createdAt" > NOW() - make_interval(days => ${USER_THING_EXPIRY_DAYS})
+              WHERE m."thing_id" = t."id" AND m."createdAt" > NOW() - make_interval(days => ${USER_THING_EXPIRY_DAYS}::int)
           )`;
 }
 
 export async function refreshAmenities() {
-    if (!process.env.GOOGLE_PLACES_API_KEY) {
-        throw new Error('GOOGLE_PLACES_API_KEY is not set');
-    }
-
+    const run = DRY_RUN ? null : await prisma.refreshRun.create({ data: {} });
     const airports = await pickAirports();
     console.log(`${DRY_RUN ? '[dry run] ' : ''}Refreshing ${airports.length} airports`);
 
@@ -229,16 +295,28 @@ export async function refreshAmenities() {
             await refreshAirport(airport);
             stats.airports++;
         } catch (error) {
+            stats.failures++;
+            errors.push(`${airport.iata}: ${error.message}`);
             console.error(`Failed refreshing ${airport.iata}:`, error);
         }
 
         if (stats.requests >= MAX_REQUESTS_PER_RUN) {
+            stats.budgetHit = true;
             break;
         }
+
+        await delay(PAUSE_BETWEEN_AIRPORTS_MS);
     }
 
     await expireUserThings();
     console.log('Refresh finished', JSON.stringify(stats));
+
+    if (run) {
+        await prisma.refreshRun.update({
+            where: { id: run.id },
+            data: { ...stats, finishedAt: new Date(), errors: errors.length ? errors.join('\n').slice(0, 4000) : null },
+        });
+    }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

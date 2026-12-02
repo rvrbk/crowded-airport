@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '../../lib/prisma';
-import { serialize } from 'cookie';
+import { allowVote } from '../../lib/voteLimit';
+import { CATEGORIES, resolveCategory } from '../../lib/categories.mjs';
 import sgMail from '@sendgrid/mail';
 import dotenv from 'dotenv';
 import fs from 'fs';
@@ -54,7 +55,7 @@ export async function GET(request) {
 
         const things = await prisma.thing.findMany(conditions);
 
-        return NextResponse.json(things, { status: 200 });
+        return NextResponse.json(things.map((item) => ({ ...item, category: resolveCategory(item) })), { status: 200 });
     } catch (error) {
         console.error('Error:', error);
         return NextResponse.json({ error: 'Failed' }, { status: 500 });
@@ -63,7 +64,7 @@ export async function GET(request) {
 
 export async function POST(request) {
     try {
-        const { thing, iata, latitude, longitude, userName, userEmail, fromDate, tillDate } = await request.json();
+        const { thing, iata, latitude, longitude, userName, userEmail, fromDate, tillDate, category } = await request.json();
 
         if (thing && iata && longitude && latitude) {
             let data = {
@@ -72,7 +73,8 @@ export async function POST(request) {
                 latitude,
                 longitude,
                 source: 'user',
-                lastVerifiedAt: new Date()
+                lastVerifiedAt: new Date(),
+                category: CATEGORIES.some((known) => known.id === category) ? category : null
             };
 
             // Handle temporary amenity
@@ -172,49 +174,50 @@ export async function PATCH(request) {
             return NextResponse.json({ error: 'Thing not found' }, { status: 404 });
         }
 
-        let update = true;
+        if (votes !== 'up' && votes !== 'down') {
+            return NextResponse.json({ error: 'votes must be up or down' }, { status: 400 });
+        }
+
+        if (request.cookies.get(`voted_${id}`) || !allowVote(request, existingThing.id)) {
+            return NextResponse.json({ error: 'Already voted' }, { status: 429 });
+        }
+
         let updatedData = {};
+        let deleted = false;
 
-        if (votes) {
-            const cookie = serialize(`voted_${id}`, 'true', {
-                path: '/',
-                maxAge: 60 * 60 * 24 * 365 * 10, // 10 years
-                httpOnly: true,
-                sameSite: 'strict'
-            });
+        if (votes === 'up') {
+            updatedData.lastVerifiedAt = new Date();
+            updatedData.missedRefreshes = 0;
 
-            if (votes === 'up') {
-                updatedData.lastVerifiedAt = new Date();
-
-                if (existingThing.votes < 5) {
-                    updatedData.votes = existingThing.votes + 1;
-                }
+            if (existingThing.votes < 5) {
+                updatedData.votes = existingThing.votes + 1;
             }
 
-            if (votes === 'down') {
-                if (existingThing.votes > 0) {
-                    updatedData.votes = existingThing.votes - 1;
-                }
-                else {
-                    update = false;
-
-                    await prisma.thing.delete({
-                        where: { id: Number(id) },
-                    });
-                }
+            if (existingThing.status === 'disputed' || existingThing.status === 'stale') {
+                updatedData.status = 'active';
             }
+        } else if (existingThing.votes > 0) {
+            updatedData.votes = existingThing.votes - 1;
+        } else if (existingThing.source === 'osm') {
+            // Keep the row (and its place id) so the next refresh does not re-create it.
+            updatedData.status = 'disputed';
+        } else {
+            await prisma.thing.delete({ where: { id: Number(id) } });
+            deleted = true;
         }
 
-        if (update) {
-            const updatedThing = await prisma.thing.update({
-                where: { id: Number(id) },
-                data: updatedData,
-            });
+        const response = !deleted
+            ? NextResponse.json(await prisma.thing.update({ where: { id: Number(id) }, data: updatedData }), { status: 200 })
+            : NextResponse.json('', { status: 200 });
 
-            return NextResponse.json(updatedThing, { status: 200 });
-        }
+        response.cookies.set(`voted_${id}`, 'true', {
+            path: '/',
+            maxAge: 60 * 60 * 24 * 365,
+            httpOnly: true,
+            sameSite: 'strict'
+        });
 
-        return NextResponse.json('', { status: 200 });
+        return response;
     } catch (error) {
         console.error('Error updating thing:', error);
         return NextResponse.json({ error: 'Failed to update thing' }, { status: 500 });
