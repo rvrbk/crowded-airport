@@ -3,7 +3,7 @@ import dotenv from 'dotenv';
 import { isMailConfigured, renderMail, sendMail } from '../app/lib/mail.mjs';
 import { pathToFileURL } from 'url';
 import { queryOverpass as overpassRequest } from '../app/lib/overpass.mjs';
-import { fetchAirportLayout } from '../app/lib/airportMap.mjs';
+import { fetchAirportLayout, layoutBounds } from '../app/lib/airportMap.mjs';
 import { categoryFromOsmTags, categoryFromName } from '../app/lib/categories.mjs';
 
 dotenv.config();
@@ -22,8 +22,10 @@ const MISSES_BEFORE_STALE = 2;
 const MAX_CONSECUTIVE_FAILURES = 3;
 const USER_THING_EXPIRY_DAYS = 365;
 
-const AIRPORTS_PER_RUN = Number(process.env.REFRESH_AIRPORTS_PER_RUN || 200);
+const AIRPORTS_PER_RUN = Number(process.env.REFRESH_AIRPORTS_PER_RUN || 400);
 const MAX_REQUESTS_PER_RUN = Number(process.env.REFRESH_MAX_REQUESTS || 500);
+const BATCH_SIZE = Number(process.env.REFRESH_BATCH_SIZE || 6);
+const BATCH_TIMEOUT_SECONDS = 180;
 const LAYOUTS_PER_RUN = Number(process.env.REFRESH_LAYOUTS_PER_RUN || 10);
 const PAUSE_BETWEEN_AIRPORTS_MS = Number(process.env.REFRESH_PAUSE_MS || 8000);
 const DRY_RUN = process.argv.includes('--dry-run');
@@ -100,24 +102,99 @@ export function queryOverpass(query) {
 }
 
 /**
- * Places for an airport: inside its OSM area when it has one, else around its coordinates.
- * Returns null when the request budget ran out.
+ * The part of a batch query for one airport. The airport's stored outline (a bounding box) is used when it
+ * has one, otherwise its own OpenStreetMap area by IATA code, or, with `radius`, a circle around its coordinates.
+ * Each part ends in `out count`, which is how the answer is split per airport again.
+ *
+ * @param {{ iata: string, latitude: number, longitude: number, layout?: object | null }} airport
+ * @param {number} index
+ * @param {number | null} radius
  */
-async function fetchPlaces(airport) {
+function buildAirportPart(airport, index, radius) {
+    const bounds = !radius && airport.layout?.boundary ? layoutBounds(airport.layout) : null;
+    const iata = airport.iata.replace(/[^A-Z0-9]/gi, '');
+
+    if (bounds) {
+        return `(${SELECTORS.replaceAll('%AREA%', `(${bounds.join(',')})`)});out center tags;out count;`;
+    }
+
+    if (radius) {
+        return `(${SELECTORS.replaceAll('%AREA%', `(around:${radius},${airport.latitude},${airport.longitude})`)});out center tags;out count;`;
+    }
+
+    return `area["aeroway"="aerodrome"]["iata"="${iata}"]->.a${index};(${SELECTORS.replaceAll('%AREA%', `(area.a${index})`)});out center tags;out count;`;
+}
+
+/**
+ * One Overpass query for several airports, answered in the same order.
+ */
+export function buildBatchQuery(airports, radius = null) {
+    return `[out:json][timeout:${BATCH_TIMEOUT_SECONDS}];${airports.map((airport, index) => buildAirportPart(airport, index, radius)).join('')}`;
+}
+
+/**
+ * Splits the elements of a batch answer back into one list per airport, using the `count` markers.
+ *
+ * @param {object[]} elements
+ * @param {number} airportCount
+ * @returns {object[][]}
+ */
+export function splitBatchElements(elements, airportCount) {
+    const segments = [];
+    let current = [];
+
+    for (const element of elements) {
+        if (element.type === 'count') {
+            segments.push(current);
+            current = [];
+        } else {
+            current.push(element);
+        }
+    }
+
+    while (segments.length < airportCount) {
+        segments.push([]);
+    }
+
+    return segments;
+}
+
+async function queryBatch(airports, radius = null) {
     if (stats.requests >= MAX_REQUESTS_PER_RUN) {
         stats.budgetHit = true;
         console.warn('Request budget reached.');
         return null;
     }
 
-    let elements = await queryOverpass(buildQuery(airport));
+    const elements = await overpassRequest(buildBatchQuery(airports, radius), { onRequest: () => stats.requests++, timeoutMs: (BATCH_TIMEOUT_SECONDS + 60) * 1000 });
 
-    if (elements.length === 0 && stats.requests < MAX_REQUESTS_PER_RUN) {
-        await delay(PAUSE_BETWEEN_AIRPORTS_MS);
-        elements = await queryOverpass(buildQuery(airport, FALLBACK_RADIUS_METERS));
+    return splitBatchElements(elements, airports.length).map(parseElements);
+}
+
+/**
+ * Places for several airports at once: the stored outline or OSM area of each, and for the ones that
+ * come back empty a second query around their coordinates. Returns null when the request budget ran out.
+ *
+ * @returns {Promise<Map<string, Map<string, object>> | null>} places per IATA code
+ */
+async function fetchPlacesBatch(airports) {
+    const first = await queryBatch(airports);
+
+    if (!first) {
+        return null;
     }
 
-    return parseElements(elements);
+    const result = new Map(airports.map((airport, index) => [airport.iata, first[index]]));
+    const needsFallback = airports.filter((airport) => result.get(airport.iata).size === 0 && !airport.layout?.boundary);
+
+    if (needsFallback.length > 0 && stats.requests < MAX_REQUESTS_PER_RUN) {
+        await delay(PAUSE_BETWEEN_AIRPORTS_MS);
+        const second = await queryBatch(needsFallback, FALLBACK_RADIUS_METERS);
+
+        needsFallback.forEach((airport, index) => second?.[index] && result.set(airport.iata, second[index]));
+    }
+
+    return result;
 }
 
 /**
@@ -174,13 +251,7 @@ async function pickAirports() {
         .map((candidate) => candidate.airport);
 }
 
-async function refreshAirport(airport) {
-    const places = await fetchPlaces(airport);
-
-    if (!places) {
-        return;
-    }
-
+async function refreshAirport(airport, places) {
     if (places.size === 0) {
         // A successful but empty answer: keep the existing data, but count it as checked so the same
         // empty airports do not take up the nightly slots again and again.
@@ -308,17 +379,41 @@ export async function refreshAmenities() {
     console.log(`${DRY_RUN ? '[dry run] ' : ''}Refreshing ${airports.length} airports`);
 
     let consecutiveFailures = 0;
+    const queue = [];
 
-    for (const airport of airports) {
+    for (let i = 0; i < airports.length; i += BATCH_SIZE) {
+        queue.push(airports.slice(i, i + BATCH_SIZE));
+    }
+
+    while (queue.length > 0) {
+        const batch = queue.shift();
+
         try {
-            await refreshAirport(airport);
-            stats.airports++;
+            const places = await fetchPlacesBatch(batch);
+
+            if (!places) {
+                break;
+            }
+
+            for (const airport of batch) {
+                await refreshAirport(airport, places.get(airport.iata));
+                stats.airports++;
+            }
+
             consecutiveFailures = 0;
         } catch (error) {
-            stats.failures++;
+            console.error(`Batch of ${batch.length} failed (${batch.map((airport) => airport.iata).join(', ')}):`, error.message);
+
+            if (batch.length > 1) {
+                // A batch that is too big for Overpass is retried as two smaller ones.
+                const half = Math.ceil(batch.length / 2);
+                queue.unshift(batch.slice(0, half), batch.slice(half));
+            } else {
+                stats.failures++;
+                errors.push(`${batch[0].iata}: ${error.message}`);
+            }
+
             consecutiveFailures++;
-            errors.push(`${airport.iata}: ${error.message}`);
-            console.error(`Failed refreshing ${airport.iata}:`, error);
         }
 
         if (stats.requests >= MAX_REQUESTS_PER_RUN) {
