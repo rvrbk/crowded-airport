@@ -10,7 +10,7 @@ const PopupContents = ({thing, appleDevice, setLoading, setMessage}) => {
     const [busy, setBusy] = useState(false);
     const [thanks, setThanks] = useState(null);
 
-    const navigationUrl = `${appleDevice ? 'http://maps.apple.com/?daddr=' : 'https://www.google.com/maps/dir/?api=1&destination='}${thing.latitude},${thing.longitude}`;
+    const navigationUrl = `${appleDevice ? 'https://maps.apple.com/?dirflg=d&daddr=' : 'https://www.google.com/maps/dir/?api=1&destination='}${thing.latitude},${thing.longitude}`;
 
     useEffect(() => {
         const votedCookie = Cookies.get(`voted_${thing.id}`);
