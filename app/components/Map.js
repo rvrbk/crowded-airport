@@ -343,7 +343,7 @@ const Map = ({coordinates, selectedThing, similarThings, appleDevice, setLoading
 
     return (
         <MapContainer center={[1.37, 32.29]} zoom={6} preferCanvas className="h-full w-full absolute inset-0 z-0">
-            <TileLayer url="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png" subdomains="abcd" maxZoom={20} attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>' />
+            <TileLayer url="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}" maxNativeZoom={16} maxZoom={19} attribution='Tiles &copy; Esri &mdash; Esri, HERE, Garmin, OpenStreetMap contributors' />
             <AirportOverlay layout={layout} />
             <FlyToLocation coordinates={coordinates} />
             <AirportLayer airports={airports} selectedAirport={selectedAirport} onAirportClick={onAirportClick} />
