@@ -41,7 +41,10 @@ export default function ThingSearch({ selectedThing, things, handleThingChange, 
             id="thingSelect"
             value={selectedThing}
             options={visibleOptions} 
-            isSearchable 
+            isSearchable
+            menuPlacement="auto"
+            menuPortalTarget={typeof document !== 'undefined' ? document.body : null}
+            styles={{ menuPortal: (base) => ({ ...base, zIndex: 9999 }) }} 
             onChange={handleThingChange}
             placeholder="What are you looking for?" 
             noOptionsMessage={() => 'Nothing here yet. Be the first to add something!'}

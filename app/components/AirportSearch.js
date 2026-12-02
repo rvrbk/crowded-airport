@@ -20,6 +20,9 @@ export default function AirportSearch({ airports, selectedAirport, handleAirport
                 options={airports}
                 filterOption={airportFilter}
                 isSearchable
+            menuPlacement="auto"
+            menuPortalTarget={typeof document !== 'undefined' ? document.body : null}
+            styles={{ menuPortal: (base) => ({ ...base, zIndex: 9999 }) }}
                 onChange={handleAirportChange}
                 placeholder="Airport..."
                 className="w-full shadow-xl mb-3 border color-black border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
