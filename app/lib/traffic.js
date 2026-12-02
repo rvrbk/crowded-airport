@@ -5,8 +5,111 @@ const CLIMB_FPM = 256;
 const MAX_DEPARTURE_ALTITUDE_FT = 12000;
 const MAX_AIRBORNE_SHOWN = 60;
 const API_BASE = process.env.ADSB_API_BASE || 'https://api.adsb.lol';
+const ROUTES_BASE = process.env.ADSB_ROUTES_BASE || 'https://vrs-standing-data.adsb.lol/routes';
+const ROUTE_CACHE_MS = 12 * 60 * 60 * 1000;
+const ROUTE_MISS_CACHE_MS = 60 * 60 * 1000;
+const ROUTE_WAIT_MS = 1500;
+const ROUTE_CONCURRENCY = 6;
 
 const cache = new Map();
+const routeCache = new Map();
+let routeLookupsRunning = 0;
+const routeQueue = [];
+
+/**
+ * Picks the part of a callsign's route that matters at this airport: a departing plane is going to the airport
+ * after it in the route, an arriving plane came from the airport before it. A route that does not include
+ * this airport in the right place is out of date for this flight and is ignored.
+ *
+ * @param {{ _airports?: { iata?: string, name?: string, location?: string }[] } | null} data standing data for a callsign
+ * @param {string} iata the airport the traffic is shown for
+ * @param {'arriving' | 'departing'} state
+ * @returns {{ code: string, city: string | null } | null}
+ */
+export function resolveRoute(data, iata, state) {
+    const airports = data?._airports;
+
+    if (!Array.isArray(airports)) {
+        return null;
+    }
+
+    const index = airports.findIndex((airport) => airport.iata === iata);
+    const other = state === 'departing' ? airports[index + 1] : airports[index - 1];
+
+    if (index === -1 || !other || !other.iata || (state === 'arriving' && index === 0)) {
+        return null;
+    }
+
+    return { code: other.iata, city: other.location || other.name || null };
+}
+
+function runRouteLookup(task) {
+    routeQueue.push(task);
+    drainRouteQueue();
+}
+
+function drainRouteQueue() {
+    while (routeLookupsRunning < ROUTE_CONCURRENCY && routeQueue.length > 0) {
+        const task = routeQueue.shift();
+        routeLookupsRunning++;
+        task().finally(() => {
+            routeLookupsRunning--;
+            drainRouteQueue();
+        });
+    }
+}
+
+/**
+ * Standing route data for a callsign (which airports the flight number normally flies between).
+ * Cached for 12 hours, misses for an hour. Resolves to null when unknown.
+ */
+function getRouteData(callsign) {
+    if (!/^[A-Z0-9]{3,8}$/.test(callsign)) {
+        return Promise.resolve(null);
+    }
+
+    const entry = routeCache.get(callsign);
+
+    if (entry && (entry.promise || Date.now() < entry.until)) {
+        return entry.promise || Promise.resolve(entry.data);
+    }
+
+    const promise = new Promise((resolve) => {
+        runRouteLookup(async () => {
+            try {
+                const response = await fetch(`${ROUTES_BASE}/${callsign.slice(0, 2)}/${callsign}.json`, {
+                    headers: { 'User-Agent': 'crowded-airport/1.0 (+https://crowded-airport.com)' },
+                    signal: AbortSignal.timeout(6000),
+                });
+                const data = response.ok ? await response.json() : null;
+
+                routeCache.set(callsign, { data, until: Date.now() + (data ? ROUTE_CACHE_MS : ROUTE_MISS_CACHE_MS) });
+                resolve(data);
+            } catch (error) {
+                routeCache.set(callsign, { data: null, until: Date.now() + 5 * 60 * 1000 });
+                resolve(null);
+            }
+        });
+    });
+
+    routeCache.set(callsign, { promise });
+
+    return promise;
+}
+
+/**
+ * Adds `route` to the airborne planes. Waits at most a moment for lookups that are not cached yet;
+ * those finish in the background and show up on the next refresh.
+ */
+async function addRoutes(airport, result) {
+    const lookups = result.airborne
+        .filter((plane) => plane.callsign)
+        .map(async (plane) => {
+            plane.route = resolveRoute(await getRouteData(plane.callsign), airport.iata, plane.state);
+        });
+
+    await Promise.race([Promise.allSettled(lookups), new Promise((resolve) => setTimeout(resolve, ROUTE_WAIT_MS))]);
+}
 
 /**
  * Sorts raw ADS-B aircraft into arriving (descending), departing (climbing low), on the ground,
@@ -77,8 +180,11 @@ async function fetchTraffic(airport) {
     }
 
     const body = await response.json();
+    const result = { ...classifyAircraft(body.ac || []), updatedAt: new Date().toISOString() };
 
-    return { ...classifyAircraft(body.ac || []), updatedAt: new Date().toISOString() };
+    await addRoutes(airport, result);
+
+    return result;
 }
 
 /**

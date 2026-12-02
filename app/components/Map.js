@@ -86,7 +86,30 @@ const projectPosition = (plane, ms) => {
     ];
 };
 
-const planeLabel = (plane) => `${plane.callsign || "Aircraft"}${plane.type ? ` · ${plane.type}` : ""} · ${plane.state}`;
+const planeLabel = (plane) => {
+    const name = plane.callsign || "Aircraft";
+
+    if (!plane.route) {
+        return `${name}${plane.type ? ` · ${plane.type}` : ""} · ${plane.state}`;
+    }
+
+    const place = plane.route.city ? `${plane.route.city} (${plane.route.code})` : plane.route.code;
+
+    return `${name}${plane.type ? ` · ${plane.type}` : ""} · ${plane.state === "departing" ? "going to" : "coming from"} ${place}`;
+};
+
+/**
+ * The short text shown next to a plane: its callsign and where it is going (or coming from).
+ */
+const planeCaption = (plane) => {
+    if (!plane.route) {
+        return plane.callsign || "";
+    }
+
+    return plane.state === "departing"
+        ? `${plane.callsign || ""} → ${plane.route.code}`
+        : `${plane.callsign || ""} ← ${plane.route.code}`;
+};
 
 /**
  * Live aircraft near the selected airport. Markers glide from their old to their new position between
@@ -95,6 +118,11 @@ const planeLabel = (plane) => `${plane.callsign || "Aircraft"}${plane.type ? ` �
 const PlaneLayer = ({ aircraft }) => {
     const map = useMap();
     const planes = useRef({});
+
+    // Zoomed far out the captions would overlap, so they are only shown from zoom 10 (hover still works).
+    useMapEvents({
+        zoomend: () => map.getContainer().classList.toggle("hide-plane-captions", map.getZoom() < 10),
+    });
 
     useEffect(() => {
         const current = planes.current;
@@ -106,7 +134,8 @@ const PlaneLayer = ({ aircraft }) => {
 
             if (!entry) {
                 const marker = L.marker([plane.lat, plane.lon], { icon: planeIcon(plane), keyboard: false, zIndexOffset: 500 }).addTo(map);
-                marker.bindTooltip(planeLabel(plane), { direction: "top" });
+                marker.bindTooltip(planeCaption(plane), { permanent: true, direction: "right", offset: [12, 0], className: "plane-caption" });
+                marker.getElement()?.setAttribute("title", planeLabel(plane));
                 const trail = L.polyline([], { color: PLANE_COLORS[plane.state], weight: 2, opacity: 0.55, lineCap: "round", interactive: false }).addTo(map);
                 current[plane.id] = { marker, trail, history: [], from: [plane.lat, plane.lon], to: projectPosition(plane, PLANE_GLIDE_MS), start: performance.now() };
                 continue;
@@ -119,7 +148,8 @@ const PlaneLayer = ({ aircraft }) => {
             entry.to = projectPosition(plane, PLANE_GLIDE_MS);
             entry.start = performance.now();
             entry.marker.setIcon(planeIcon(plane));
-            entry.marker.setTooltipContent(planeLabel(plane));
+            entry.marker.setTooltipContent(planeCaption(plane));
+            entry.marker.getElement()?.setAttribute("title", planeLabel(plane));
         }
 
         for (const id of Object.keys(current)) {
