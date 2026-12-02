@@ -5,7 +5,12 @@
  */
 export const OVERPASS_URLS = process.env.OVERPASS_URL
     ? process.env.OVERPASS_URL.split(',').map((url) => url.trim())
-    : ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
+    // The French mirror answers reliably from the server; the main instance is often "at capacity".
+    : [
+        'https://overpass.openstreetmap.fr/api/interpreter',
+        'https://overpass-api.de/api/interpreter',
+        'https://overpass.kumi.systems/api/interpreter',
+    ];
 
 const USER_AGENT = 'crowded-airport/1.0 (+https://crowded-airport.com)';
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
