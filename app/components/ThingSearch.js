@@ -5,10 +5,10 @@ import { CATEGORIES, getCategory, resolveCategory } from '../lib/categories.mjs'
 
 const formatDistance = (meters) => meters < 1000 ? `${Math.round(meters / 10) * 10} m` : `${(meters / 1000).toFixed(1)} km`;
 
-// Same round, white-rimmed badge in the category colour as the map pins.
+// Quiet badge: one pale indigo for every category, with the emoji toned down to grey.
 const CategoryBadge = ({ category, className }) => (
-    <span aria-hidden="true" className={`${className} flex shrink-0 items-center justify-center rounded-full border-2 border-white shadow-md`} style={{ background: category.color }}>
-        {category.emoji}
+    <span aria-hidden="true" className={`${className} flex shrink-0 items-center justify-center rounded-full bg-indigo-50`}>
+        <span className="grayscale opacity-70">{category.emoji}</span>
     </span>
 );
 
