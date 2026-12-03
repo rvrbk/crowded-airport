@@ -1,13 +1,14 @@
 import Link from "next/link";
 import Logo from "../components/Logo";
 import Demo from "./Demo";
+import PilotBooking from "./PilotBooking";
+import PilotRequest from "./PilotRequest";
 import { siteUrl } from "../lib/airports";
 
 const path = "/for-airports";
 const url = `${siteUrl}${path}`;
 const title = "Interactive airport maps for regional airports";
 const description = "A web map of your terminal in your own branding: passengers find toilets, coffee, shops and transport on their phone, without installing an app. Start with a free three-month pilot.";
-const contactHref = "https://verbeek.ug/contact";
 
 export const metadata = {
     title,
@@ -71,7 +72,7 @@ const structuredData = {
             url,
             areaServed: "Worldwide",
             audience: { "@type": "BusinessAudience", audienceType: "Small and regional airports" },
-            provider: { "@type": "Organization", name: "Crowded Airport", url: siteUrl },
+            provider: { "@type": "Organization", name: "Crowded Airport", url: siteUrl, parentOrganization: { "@type": "Organization", name: "verbeek.ug", url: "https://verbeek.ug" } },
             hasOfferCatalog: {
                 "@type": "OfferCatalog",
                 name: "Pilot scope",
@@ -146,12 +147,17 @@ export default function ForAirportsPage() {
                         </div>
                     ))}
 
-                    <a
-                        href={contactHref}
-                        className="mt-8 inline-block rounded-md bg-indigo-500 px-4 py-2 text-white shadow hover:bg-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                    >
-                        Talk to us about a pilot
-                    </a>
+                    <h2 className={heading}>Talk to us about a pilot</h2>
+                    <p className="mt-1 mb-3">Pick a time for a call, or send us a message.</p>
+                    <PilotBooking />
+
+                    <h2 className={heading}>Send a message</h2>
+                    <PilotRequest />
+
+                    <p className="mt-6 text-sm text-gray-500">
+                        Crowded Airport is a{" "}
+                        <a href="https://verbeek.ug" className="text-indigo-600 hover:underline">verbeek.ug</a> platform.
+                    </p>
                 </article>
             </div>
         </main>

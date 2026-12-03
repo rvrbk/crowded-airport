@@ -18,6 +18,8 @@
 
 ## For airports
 
+Crowded Airport is a [verbeek.ug](https://verbeek.ug) platform. Airports can ask about a pilot through the form on the For airports page.
+
 Crowded Airport offers small and regional airports a free three-month pilot, followed by an optional yearly subscription (price agreed per airport).
 
 - Scope: a map health check, a map embedded on the airport's website in its own branding, QR sign designs, and a monthly usage report.

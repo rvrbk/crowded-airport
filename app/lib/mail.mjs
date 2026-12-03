@@ -52,10 +52,10 @@ function fromHeader() {
 }
 
 /**
- * @param {{ to: string, subject: string, html: string }} message
+ * @param {{ to: string, subject: string, html: string, replyTo?: string }} message
  */
-export async function sendMail({ to, subject, html }) {
-    const result = await getTransporter().sendMail({ from: fromHeader(), to, subject, html });
+export async function sendMail({ to, subject, html, replyTo }) {
+    const result = await getTransporter().sendMail({ from: fromHeader(), to, replyTo, subject, html });
 
     if (!isMailConfigured()) {
         console.log(`[mail not configured, not sent] to=${to} subject=${subject}`);
