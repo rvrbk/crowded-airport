@@ -5,12 +5,12 @@ export default function robots() {
         rules: [
             {
                 userAgent: "*",
-                allow: "/",
+                allow: ["/", "/api/airport$"],
                 disallow: ["/api/", "/admin"],
             },
             {
                 userAgent: ["GPTBot", "OAI-SearchBot", "ChatGPT-User", "ClaudeBot", "Claude-User", "Claude-SearchBot", "PerplexityBot", "Google-Extended", "Applebot-Extended"],
-                allow: ["/", "/llms.txt"],
+                allow: ["/", "/llms.txt", "/api/airport$"],
                 disallow: ["/api/", "/admin"],
             },
         ],
