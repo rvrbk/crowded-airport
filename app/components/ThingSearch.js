@@ -5,6 +5,13 @@ import { CATEGORIES, getCategory, resolveCategory } from '../lib/categories.mjs'
 
 const formatDistance = (meters) => meters < 1000 ? `${Math.round(meters / 10) * 10} m` : `${(meters / 1000).toFixed(1)} km`;
 
+// Same round, white-rimmed badge in the category colour as the map pins.
+const CategoryBadge = ({ category, className }) => (
+    <span aria-hidden="true" className={`${className} flex shrink-0 items-center justify-center rounded-full border-2 border-white shadow-md`} style={{ background: category.color }}>
+        {category.emoji}
+    </span>
+);
+
 export default function ThingSearch({ selectedThing, things, handleThingChange, setActiveForm, currentLocation, traffic, onWatchPlanes }) {
     const [activeCategory, setActiveCategory] = useState(null);
 
@@ -25,16 +32,23 @@ export default function ThingSearch({ selectedThing, things, handleThingChange, 
 
     return (<>
         {presentCategories.length > 1 && (
-            <div className="flex flex-wrap gap-1 mb-3" role="group" aria-label="Filter by category">
-                {presentCategories.map((category) => (
-                    <button
-                        key={category.id}
-                        type="button"
-                        aria-pressed={activeCategory === category.id}
-                        onClick={() => setActiveCategory(activeCategory === category.id ? null : category.id)}
-                        className={`${activeCategory === category.id ? 'bg-indigo-500 text-white' : 'bg-white text-gray-700 hover:bg-indigo-50'} shadow px-2 py-1 rounded-full text-sm border border-gray-200 focus:outline-none focus:ring-2 focus:ring-indigo-500`}
-                    >{category.emoji} {category.label}</button>
-                ))}
+            <div className="grid grid-cols-4 gap-1 mb-3 rounded-2xl bg-white/95 p-2 shadow-xl" role="group" aria-label="Filter by category">
+                {presentCategories.map((category) => {
+                    const active = activeCategory === category.id;
+
+                    return (
+                        <button
+                            key={category.id}
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() => setActiveCategory(active ? null : category.id)}
+                            className={`${active ? 'bg-indigo-100 text-indigo-700 font-semibold' : 'text-gray-600 hover:bg-indigo-50'} flex flex-col items-center gap-1 rounded-xl px-1 py-2 text-[11px] leading-tight focus:outline-none focus:ring-2 focus:ring-indigo-500`}
+                        >
+                            <CategoryBadge category={category} className="h-9 w-9 text-base" />
+                            {category.label}
+                        </button>
+                    );
+                })}
             </div>
         )}
         <Select 
@@ -53,7 +67,10 @@ export default function ThingSearch({ selectedThing, things, handleThingChange, 
             getOptionValue={(option) => option.id}
             formatOptionLabel={(option) => (
                 <div className="flex items-center justify-between">
-                    <span>{getCategory(option.category).emoji} {option.thing}</span>
+                    <span className="flex items-center gap-2">
+                        <CategoryBadge category={getCategory(option.category)} className="h-6 w-6 text-xs" />
+                        {option.thing}
+                    </span>
                     {option.distance !== null && option.distance !== undefined && <span className="text-xs text-gray-500 ml-2">{formatDistance(option.distance)}</span>}
                 </div>
             )}

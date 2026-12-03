@@ -267,18 +267,15 @@ const PinPicker = ({ pinMode, onPick }) => {
     return null;
 };
 
-const WORLD = [[-85, -540], [-85, 540], [85, 540], [85, -540]];
-
 /**
- * The selected airport drawn on top of the map: everything outside its boundary is dimmed, and its
- * runways, taxiways, aprons and terminals are drawn in their own colours so it stands out from the surroundings.
+ * The selected airport drawn on top of the map: a soft indigo wash over its grounds, with runways, taxiways,
+ * aprons and terminals in shades of the same indigo so it stands out without darkening the surroundings.
  */
 const AirportOverlay = ({ layout }) => {
     const map = useMap();
     const [zoom, setZoom] = useState(map.getZoom());
     // The map draws on canvas for speed (thousands of airport dots), but the few shapes of one airport are
     // drawn as SVG: the canvas renderer did not redraw them correctly after zooming inside custom panes.
-    const dimRenderer = useMemo(() => L.svg({ pane: "airport-dim" }), []);
     const featureRenderer = useMemo(() => L.svg({ pane: "airport-features" }), []);
 
     useMapEvents({ zoomend: () => setZoom(map.getZoom()) });
@@ -294,32 +291,23 @@ const AirportOverlay = ({ layout }) => {
 
     return (
         <>
-            <Pane name="airport-dim" style={{ zIndex: 380 }}>
-                {layout.boundary.length > 0 && (
-                    <Polygon
-                        positions={[WORLD, ...layout.boundary]}
-                        interactive={false}
-                        pathOptions={{ renderer: dimRenderer, stroke: false, fillColor: "#1e1b4b", fillOpacity: 0.28 }}
-                    />
-                )}
-            </Pane>
             <Pane name="airport-features" style={{ zIndex: 390 }}>
                 {layout.boundary.map((ring, index) => (
-                    <Polygon key={`boundary-${index}`} positions={ring} interactive={false} pathOptions={{ renderer: featureRenderer, color: "#4338ca", weight: 2, dashArray: "6 6", fill: false }} />
+                    <Polygon key={`boundary-${index}`} positions={ring} interactive={false} pathOptions={{ renderer: featureRenderer, color: "#a5b4fc", weight: 1.5, fillColor: "#6366f1", fillOpacity: 0.07 }} />
                 ))}
                 {layout.aprons.map((ring, index) => (
-                    <Polygon key={`apron-${index}`} positions={ring} interactive={false} pathOptions={{ renderer: featureRenderer, stroke: false, fillColor: "#a8a29e", fillOpacity: 0.65 }} />
+                    <Polygon key={`apron-${index}`} positions={ring} interactive={false} pathOptions={{ renderer: featureRenderer, stroke: false, fillColor: "#c7d2fe", fillOpacity: 0.6 }} />
                 ))}
                 {zoom >= 12 && layout.taxiways.map((line, index) => (
-                    <Polyline key={`taxiway-${index}`} positions={line} interactive={false} pathOptions={{ renderer: featureRenderer, color: "#78716c", weight: taxiwayWeight, lineCap: "butt" }} />
+                    <Polyline key={`taxiway-${index}`} positions={line} interactive={false} pathOptions={{ renderer: featureRenderer, color: "#a5b4fc", weight: taxiwayWeight, lineCap: "round" }} />
                 ))}
                 {layout.runways.map((runway, index) => (
-                    <Polyline key={`runway-${index}`} positions={runway.points} pathOptions={{ renderer: featureRenderer, color: "#292524", weight: runwayWeight, lineCap: "butt" }}>
+                    <Polyline key={`runway-${index}`} positions={runway.points} pathOptions={{ renderer: featureRenderer, color: "#6366f1", weight: runwayWeight, lineCap: "round" }}>
                         {runway.ref && zoom >= 12 && <Tooltip permanent direction="center" className="runway-label">{runway.ref}</Tooltip>}
                     </Polyline>
                 ))}
                 {layout.terminals.map((terminal, index) => (
-                    <Polygon key={`terminal-${index}`} positions={terminal.points} pathOptions={{ renderer: featureRenderer, color: "#4338ca", weight: 1.5, fillColor: "#6366f1", fillOpacity: terminalFill }}>
+                    <Polygon key={`terminal-${index}`} positions={terminal.points} pathOptions={{ renderer: featureRenderer, color: "#ea580c", weight: 1.5, fillColor: "#fdba74", fillOpacity: terminalFill }}>
                         {terminal.name && <Tooltip sticky>{terminal.name}</Tooltip>}
                     </Polygon>
                 ))}

@@ -29,7 +29,7 @@
     }
 }
 
-/* Runway numbers on the airport overlay: plain white text on the dark runway */
+/* Runway numbers on the airport overlay: plain white text on the indigo runway */
 .leaflet-tooltip.runway-label {
     background: transparent;
     border: 0;
