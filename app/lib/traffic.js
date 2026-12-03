@@ -162,6 +162,8 @@ export function classifyAircraft(aircraft) {
                 speed: typeof plane.gs === 'number' ? plane.gs : 0,
                 altitude: plane.alt_baro,
                 state,
+                // Seconds between the aircraft reporting this position and the provider answering us.
+                positionAge: typeof plane.seen_pos === 'number' ? plane.seen_pos : 0,
             });
         }
     }
@@ -185,6 +187,22 @@ async function fetchTraffic(airport) {
     await addRoutes(airport, result);
 
     return result;
+}
+
+/**
+ * Adds `age` to every airborne plane: how many milliseconds old its position is at this moment,
+ * including the time the result has been in our cache.
+ *
+ * @param {{ updatedAt: string, airborne: object[] }} traffic
+ * @param {number} now
+ */
+export function withPositionAges(traffic, now = Date.now()) {
+    const cached = Math.max(0, now - Date.parse(traffic.updatedAt));
+
+    return {
+        ...traffic,
+        airborne: traffic.airborne.map((plane) => ({ ...plane, age: Math.round(cached + (plane.positionAge || 0) * 1000) })),
+    };
 }
 
 /**

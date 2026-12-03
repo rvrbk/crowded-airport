@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '../../lib/prisma';
-import { getTraffic } from '../../lib/traffic';
+import { getTraffic, withPositionAges } from '../../lib/traffic';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,5 +19,5 @@ export async function GET(request) {
 
     const traffic = await getTraffic(airport);
 
-    return NextResponse.json(traffic ? { available: true, ...traffic } : { available: false });
+    return NextResponse.json(traffic ? { available: true, ...withPositionAges(traffic) } : { available: false });
 }

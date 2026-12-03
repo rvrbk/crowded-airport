@@ -125,6 +125,7 @@ const planeCaption = (plane) => {
 /**
  * Live aircraft near the selected airport. Markers keep moving along their heading between
  * refreshes, ease to the fresh position when one arrives, and leave a trail of the last few minutes.
+ * A received position is already `age` milliseconds old, so a plane is drawn where it should be by now.
  */
 const PlaneLayer = ({ aircraft }) => {
     const map = useMap();
@@ -142,26 +143,33 @@ const PlaneLayer = ({ aircraft }) => {
         for (const plane of aircraft || []) {
             seen[plane.id] = true;
             const entry = current[plane.id];
+            const now = performance.now();
+            const age = plane.age || 0;
+            const velocity = velocityOf(plane);
+            const expected = [plane.lat + velocity[0] * age, plane.lon + velocity[1] * age];
 
             if (!entry) {
-                const marker = L.marker([plane.lat, plane.lon], { icon: planeIcon(plane), keyboard: false, zIndexOffset: 500 }).addTo(map);
+                const marker = L.marker(expected, { icon: planeIcon(plane), keyboard: false, zIndexOffset: 500 }).addTo(map);
                 marker.bindTooltip(planeCaption(plane), { permanent: true, direction: "right", offset: [12, 0], className: "plane-caption" });
                 marker.getElement()?.setAttribute("title", planeLabel(plane));
                 const trail = L.polyline([], { color: PLANE_COLORS[plane.state], weight: 2, opacity: 0.55, lineCap: "round", interactive: false }).addTo(map);
-                const now = performance.now();
-                current[plane.id] = { marker, trail, history: [[plane.lat, plane.lon]], anchor: [plane.lat, plane.lon], velocity: velocityOf(plane), start: now, offset: [0, 0], correctionStart: now, lastSample: now };
+                current[plane.id] = { marker, trail, history: [expected], anchor: [plane.lat, plane.lon], velocity, start: now - age, offset: [0, 0], correctionStart: now, correctionMs: CORRECTION_MS, lastSample: now };
                 continue;
             }
 
-            const now = performance.now();
             const shown = entry.marker.getLatLng();
             entry.trail.setStyle({ color: PLANE_COLORS[plane.state] });
             entry.anchor = [plane.lat, plane.lon];
-            entry.velocity = velocityOf(plane);
-            entry.start = now;
+            entry.velocity = velocity;
+            entry.start = now - age;
             // Ease from where the plane is drawn to where it really is, instead of jumping.
-            entry.offset = [shown.lat - plane.lat, shown.lng - plane.lon];
+            entry.offset = [shown.lat - expected[0], shown.lng - expected[1]];
             entry.correctionStart = now;
+            // A plane drawn ahead of where it is must not fly backwards: it is spread over long enough that
+            // the plane only slows down (to no less than half speed) until reality catches up.
+            const speedSquared = velocity[0] ** 2 + velocity[1] ** 2;
+            const lead = speedSquared ? (entry.offset[0] * velocity[0] + entry.offset[1] * velocity[1]) / speedSquared : 0;
+            entry.correctionMs = Math.max(CORRECTION_MS, 2 * lead);
             entry.marker.setIcon(planeIcon(plane));
             entry.marker.setTooltipContent(planeCaption(plane));
             entry.marker.getElement()?.setAttribute("title", planeLabel(plane));
@@ -182,7 +190,7 @@ const PlaneLayer = ({ aircraft }) => {
         const step = (now) => {
             for (const entry of Object.values(planes.current)) {
                 const elapsed = Math.min(MAX_COAST_MS, now - entry.start);
-                const remaining = Math.max(0, 1 - (now - entry.correctionStart) / CORRECTION_MS);
+                const remaining = Math.max(0, 1 - (now - entry.correctionStart) / entry.correctionMs);
                 const position = [
                     entry.anchor[0] + entry.velocity[0] * elapsed + entry.offset[0] * remaining,
                     entry.anchor[1] + entry.velocity[1] * elapsed + entry.offset[1] * remaining,
