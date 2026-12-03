@@ -1,15 +1,14 @@
 import { useMemo, useState } from 'react';
 import Select from 'react-select';
 import haversine from 'haversine-distance';
-import { CATEGORIES, getCategory, resolveCategory } from '../lib/categories.mjs';
+import { CATEGORIES, CATEGORY_SYMBOLS, getCategory, resolveCategory } from '../lib/categories.mjs';
 
 const formatDistance = (meters) => meters < 1000 ? `${Math.round(meters / 10) * 10} m` : `${(meters / 1000).toFixed(1)} km`;
 
-// Quiet badge: one pale indigo for every category, with the emoji toned down to grey.
-const CategoryBadge = ({ category, className }) => (
-    <span aria-hidden="true" className={`${className} flex shrink-0 items-center justify-center rounded-full bg-indigo-50`}>
-        <span className="grayscale opacity-70">{category.emoji}</span>
-    </span>
+const CategorySymbol = ({ category, className }) => (
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className={`${className} shrink-0`}>
+        <path d={CATEGORY_SYMBOLS[category.id]} />
+    </svg>
 );
 
 export default function ThingSearch({ selectedThing, things, handleThingChange, setActiveForm, currentLocation, traffic, onWatchPlanes }) {
@@ -44,7 +43,7 @@ export default function ThingSearch({ selectedThing, things, handleThingChange, 
                             onClick={() => setActiveCategory(active ? null : category.id)}
                             className={`${active ? 'bg-indigo-100 text-indigo-700 font-semibold' : 'text-gray-600 hover:bg-indigo-50'} flex flex-col items-center gap-1 rounded-xl px-1 py-2 text-[11px] leading-tight focus:outline-none focus:ring-2 focus:ring-indigo-500`}
                         >
-                            <CategoryBadge category={category} className="h-9 w-9 text-base" />
+                            <CategorySymbol category={category} className="h-6 w-6 text-indigo-500" />
                             {category.label}
                         </button>
                     );
@@ -68,7 +67,7 @@ export default function ThingSearch({ selectedThing, things, handleThingChange, 
             formatOptionLabel={(option) => (
                 <div className="flex items-center justify-between">
                     <span className="flex items-center gap-2">
-                        <CategoryBadge category={getCategory(option.category)} className="h-6 w-6 text-xs" />
+                        <CategorySymbol category={getCategory(option.category)} className="h-4 w-4 text-indigo-500" />
                         {option.thing}
                     </span>
                     {option.distance !== null && option.distance !== undefined && <span className="text-xs text-gray-500 ml-2">{formatDistance(option.distance)}</span>}
