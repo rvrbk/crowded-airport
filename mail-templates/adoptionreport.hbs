@@ -1,6 +1,6 @@
 {{#> layout title="Your weekly amenity update"}}
 <h1 style="margin:0 0 16px 0;font-size:22px;line-height:1.3;color:#4f46e5;">Hey {{name}}!</h1>
-<p style="margin:0 0 20px 0;">Here is how the amenities you adopted did this week.</p>
+<p style="margin:0 0 20px 0;">Here is how the amenities you adopted did over the past week.</p>
 
 {{#each amenities}}
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px 0;background-color:#eef2ff;border-radius:10px;">
@@ -12,11 +12,11 @@
                 <tr>
                     <td width="50%" valign="top" style="padding-right:8px;">
                         <div style="font-size:28px;line-height:1.1;font-weight:bold;color:#4f46e5;">{{this.navigationClicks.length}}</div>
-                        <div style="font-size:13px;color:#4b5563;">{{#if this.navigationClicks.length}}travellers navigated to it{{else}}navigations this week{{/if}}</div>
+                        <div style="font-size:13px;color:#4b5563;">times someone asked for directions</div>
                     </td>
                     <td width="50%" valign="top" style="padding-left:8px;">
                         <div style="font-size:28px;line-height:1.1;font-weight:bold;color:#4f46e5;">{{this.upvoteClicks.length}}</div>
-                        <div style="font-size:13px;color:#4b5563;">new votes &middot; score {{this.thing.votes}}/5</div>
+                        <div style="font-size:13px;color:#4b5563;">confirmations that it is there &middot; score {{this.thing.votes}} out of 5</div>
                     </td>
                 </tr>
             </table>
@@ -26,5 +26,5 @@
 </table>
 {{/each}}
 
-<p style="margin:8px 0 0 0;">Thanks for helping others find their way!</p>
+<p style="margin:8px 0 0 0;">Thank you for helping other travellers find their way!</p>
 {{/layout}}

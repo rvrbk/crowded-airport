@@ -68,7 +68,7 @@ export async function fetchAmenitiesAndMail() {
         try {
             await sendMail({
                 to: user.email,
-                subject: 'Crowded Airport | Weekly update',
+                subject: 'Crowded Airport | Your weekly amenity update',
                 html: message,
             });
             console.log('Email sent');

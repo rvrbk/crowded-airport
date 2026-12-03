@@ -132,7 +132,7 @@ export async function POST(request) {
 
                 sendMail({
                     to: user.email,
-                    subject: 'Crowded Airport | Your adoption',
+                    subject: 'Crowded Airport | Thank you for adopting an amenity',
                     html: message,
                 }).then(() => {
                     console.log('Email sent')
