@@ -1,5 +1,8 @@
 import "./globals.css";
+import { Plus_Jakarta_Sans } from "next/font/google";
 import Analytics from "./components/Analytics";
+
+const font = Plus_Jakarta_Sans({ subsets: ["latin", "latin-ext"], variable: "--font-sans", display: "swap" });
 
 const siteUrl = "https://crowded-airport.com";
 const siteName = "Crowded Airport";
@@ -82,7 +85,7 @@ const structuredData = {
 
 export default function RootLayout({ children }) {
     return (
-        <html lang="en">
+        <html lang="en" className={font.variable}>
             <head>
                 <script
                     type="application/ld+json"
@@ -90,7 +93,7 @@ export default function RootLayout({ children }) {
                 />
                 <script defer src="https://lore.verbeek.ug/heat.js" data-key="HnbiiR1X9h7VqgAAohJpG7rOpyXSi2mQ" data-lore-heat></script>
             </head>
-            <body className="h-dvh">
+            <body className="h-dvh font-sans">
                 <Analytics />
                 {children}
             </body>

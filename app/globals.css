@@ -11,6 +11,13 @@
 .leaflet-container {
     background: #d6d6d2;
 }
+/* Leaflet sets its own fonts on the map, popups and tooltips: use the site font there too */
+.leaflet-container,
+.leaflet-container .leaflet-popup-content,
+.leaflet-container .leaflet-popup-content-wrapper,
+.leaflet-tooltip {
+    font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+}
 
 /* Pulsing navigation lights on the wingtips of the live planes: red on the left, green on the right */
 .wing-light {
