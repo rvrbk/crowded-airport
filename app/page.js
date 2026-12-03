@@ -310,30 +310,37 @@ Your contributions make it easier for everyone to navigate busy airports!</>)});
                 }}
                 pinLocation={activeForm === 'add-thing' ? currentLocation : null}
             />
-            <div className={`${activeForm === 'thing' && !message ? 'hidden' : ''} fixed z-10 bottom-0 inset-x-0 p-3 bg-white/90 backdrop-blur rounded-t-2xl shadow-2xl max-h-[70dvh] overflow-y-auto sm:absolute sm:inset-auto sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:w-80 sm:max-h-none sm:overflow-visible sm:p-0 sm:bg-transparent sm:backdrop-blur-none sm:shadow-none sm:rounded-none`}>
+            <div className={`${activeForm === 'thing' && !message ? 'hidden lg:block' : ''} fixed z-10 bottom-0 inset-x-0 p-3 bg-white/90 backdrop-blur rounded-t-2xl shadow-2xl max-h-[70dvh] overflow-y-auto sm:absolute sm:inset-auto sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:w-80 sm:max-h-none sm:overflow-visible sm:p-0 sm:bg-transparent sm:backdrop-blur-none sm:shadow-none sm:rounded-none lg:top-4 lg:bottom-4 lg:left-4 lg:translate-x-0 lg:translate-y-0 lg:w-96 lg:overflow-y-auto lg:rounded-2xl lg:bg-white/95 lg:p-5 lg:shadow-2xl`}>
                 <div className="relative">
                     <div className={`${!message ? 'hidden' : ''} text-center max-w-md mx-auto mb-3 p-2 ${message ? message.type === 'error' ? 'bg-red-100 text-red-700 border-red-400' : message.type === 'info' ? 'bg-indigo-100 text-indigo-700 border-indigo-400' : 'bg-green-100 text-green-700 border-green-400' : ''} border rounded-md shadow-xl`}>
                         <p>{ message ? message.message : '' }</p>
                     </div>
-                    <div className={`${activeForm === 'thing' ? 'hidden' : ''} mx-auto mb-2 w-full max-w-[300px]`}>
+                    <div className={`${activeForm === 'thing' ? 'hidden lg:block' : ''} mx-auto mb-2 w-full max-w-[300px]`}>
                         <Logo className="w-full h-auto" />
                     </div>
-                    {activeForm !== 'thing' && <AirportSearch 
-                        airports={airports}
-                        selectedAirport={selectedAirport}
-                        handleAirportChange={handleAirportChange} 
-                        handleWhereAmIClick={handleWhereAmIClick}
-                        activeForm={activeForm}
-                    />}
-                    {activeForm === 'thing-search' && <ThingSearch
-                        things={things}
-                        selectedThing={selectedThing}
-                        handleThingChange={handleThingChange}
-                        setActiveForm={setActiveForm}
-                        currentLocation={currentLocation}
-                        traffic={traffic}
-                        onWatchPlanes={() => setCoordinates({ lat: selectedAirport.latitude, lng: selectedAirport.longitude, zoom: 11 })}
-                    />}
+                    {/* On desktop the sidebar keeps the search available while a result is open. */}
+                    <div className={activeForm === 'thing' ? 'hidden lg:block' : ''}>
+                        <AirportSearch 
+                            airports={airports}
+                            selectedAirport={selectedAirport}
+                            handleAirportChange={handleAirportChange} 
+                            handleWhereAmIClick={handleWhereAmIClick}
+                            activeForm={activeForm}
+                        />
+                        {(activeForm === 'thing-search' || activeForm === 'thing') && <ThingSearch
+                            things={things}
+                            selectedThing={selectedThing}
+                            handleThingChange={handleThingChange}
+                            setActiveForm={(form) => {
+                                setSelectedThing(null);
+                                setSimilarThings([]);
+                                setActiveForm(form);
+                            }}
+                            currentLocation={currentLocation}
+                            traffic={traffic}
+                            onWatchPlanes={() => setCoordinates({ lat: selectedAirport.latitude, lng: selectedAirport.longitude, zoom: 11 })}
+                        />}
+                    </div>
                     {activeForm === 'add-thing' && <AddThing 
                         things={things}
                         pinMode={pinMode}
@@ -361,7 +368,7 @@ Your contributions make it easier for everyone to navigate busy airports!</>)});
                         setSimilarThings([]);
                         setActiveForm('thing-search');
                     }}
-                    className="absolute z-10 top-4 left-4 sm:top-auto sm:bottom-4 bg-indigo-500 text-white px-3 py-2 rounded-md flex items-center shadow-xl hover:bg-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="absolute z-10 top-4 left-4 sm:top-auto sm:bottom-4 lg:left-[26rem] bg-indigo-500 text-white px-3 py-2 rounded-md flex items-center shadow-xl hover:bg-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 >
                     <ArrowLeftIcon className="h-5 w-5 mr-1" />
                     <span>Back</span>

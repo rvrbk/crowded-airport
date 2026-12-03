@@ -22,8 +22,8 @@ Crowded Airport is a [verbeek.ug](https://verbeek.ug) platform. Airports can ask
 
 Crowded Airport offers small and regional airports a free three-month pilot, followed by an optional yearly subscription (price agreed per airport).
 
-- Scope: a map health check, a map embedded on the airport's website in its own branding, QR sign designs, and a monthly usage report.
-- Status: the public map works today. The branded embed, airport-managed corrections, QR sign designs and usage report are built during the pilot.
+- Scope: a map health check, a map embedded on the airport's website in its own branding, QR codes to hang up in the terminal, and a monthly usage report.
+- Status: the public map works today. The branded embed, airport-managed corrections, QR codes and usage report are built during the pilot.
 - Passengers use a web browser; no app is needed.
 - Map data is from OpenStreetMap (ODbL) with additions from travellers. It does not replace official signage or safety information.
 

@@ -29,14 +29,14 @@ export const metadata = {
 const OFFER = [
     ["Map health check", "We list what is missing, outdated or wrong on the map of your airport, and correct it with you."],
     ["Your own embedded map", "The map on your website, in your branding, with your corrections taking priority."],
-    ["QR signs", "Poster designs that open the map on a passenger's phone inside the terminal."],
+    ["QR codes", "QR codes you print and hang up in the terminal. Scanning one opens the map on a passenger's phone."],
     ["Usage report", "A monthly overview of what passengers open and navigate to."],
 ];
 
 const PILOT = [
     ["Weeks 1–2", "Map health check and corrections"],
     ["Weeks 3–5", "Branded, embeddable map on your website"],
-    ["Week 6", "QR signs go up"],
+    ["Week 6", "You hang up the QR codes"],
     ["Weeks 7–12", "Live use, monthly reports and adjustments"],
     ["End", "Joint review and decision on continuing"],
 ];
@@ -45,8 +45,8 @@ const FAQ = [
     ["Do passengers need to install an app?", "No. The map runs in the web browser of any phone or computer."],
     ["What does it cost?", "The three-month pilot is free. Continuing afterwards is a yearly subscription, with the price agreed per airport. There is no obligation to continue."],
     ["Where does the map data come from?", "From OpenStreetMap (© OpenStreetMap contributors, Open Database License), with additions and votes from travellers and corrections made with your airport."],
-    ["Is the branded map already available?", "The public map at crowded-airport.com works today. The branded embed, airport-managed corrections, QR sign designs and monthly report are built for your airport during the pilot."],
-    ["What do you need from us?", "One contact person, a current floor plan, your logo and colours, permission to place signs, and feedback during the pilot. Printing and placing the signs is agreed up front."],
+    ["Is the branded map already available?", "The public map at crowded-airport.com works today. The branded embed, airport-managed corrections, QR codes and monthly report are built for your airport during the pilot."],
+    ["What do you need from us?", "One contact person, a current floor plan, your logo and colours, permission to hang up QR codes, and feedback during the pilot. Who prints and hangs them is agreed up front."],
     ["Does it replace airport signage?", "No. It is a passenger aid and does not replace official signage or safety and operational information."],
 ];
 
@@ -94,71 +94,88 @@ const structuredData = {
     ],
 };
 
-const heading = "mt-8 text-lg font-semibold text-gray-900";
+const heading = "text-lg font-semibold text-gray-900";
+const card = "rounded-md bg-white p-6 shadow-xl";
 
 export default function ForAirportsPage() {
     return (
         <main className="min-h-dvh bg-gray-100 px-4 py-10">
             <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }} />
-            <div className="mx-auto max-w-2xl">
-                <Link href="/" className="mx-auto mb-6 block w-full max-w-[300px]" aria-label="Crowded Airport">
-                    <Logo className="w-full h-auto" />
-                </Link>
-
-                <article className="rounded-md bg-white p-6 text-gray-700 shadow-xl">
-                    <h1 className="text-2xl font-semibold text-gray-900">Interactive maps for regional airports</h1>
-                    <p className="mt-2">
+            <div className="mx-auto max-w-2xl space-y-6 text-gray-700 lg:max-w-6xl">
+                <header className="text-center">
+                    <Link href="/" className="mx-auto mb-6 block w-full max-w-[300px]" aria-label="Crowded Airport">
+                        <Logo className="w-full h-auto" />
+                    </Link>
+                    <h1 className="text-2xl font-semibold text-gray-900 lg:text-4xl">Interactive maps for regional airports</h1>
+                    <p className="mx-auto mt-2 max-w-2xl lg:text-lg">
                         Passengers want quick answers: where are the toilets, where can I get coffee, how do I reach the taxi rank?
                         We put a map of your terminal on their phone, in your branding, with nothing to install.
                     </p>
+                </header>
 
+                <section className={card}>
                     <h2 className={heading}>Try it</h2>
-                    <p className="mt-1 text-sm">An example with a made-up airport. Filter by category, tap a marker, or change the colours.</p>
+                    <p className="mt-1 text-sm">An example with a made-up airport. Tap a marker, press Navigate, filter by category or change the colours.</p>
                     <Demo />
                     <p className="mt-2 text-sm">
                         For the public map of real airports, <Link href="/" className="text-indigo-600 hover:underline">open Crowded Airport</Link>.
                     </p>
+                </section>
 
-                    <h2 className={heading}>What your airport gets</h2>
-                    <dl className="mt-3 space-y-3">
-                        {OFFER.map(([name, text]) => (
-                            <div key={name}>
-                                <dt className="font-medium text-gray-900">{name}</dt>
-                                <dd>{text}</dd>
-                            </div>
-                        ))}
-                    </dl>
+                <div className="grid gap-6 lg:grid-cols-2">
+                    <section className={card}>
+                        <h2 className={heading}>What your airport gets</h2>
+                        <dl className="mt-3 space-y-3">
+                            {OFFER.map(([name, text]) => (
+                                <div key={name}>
+                                    <dt className="font-medium text-gray-900">{name}</dt>
+                                    <dd>{text}</dd>
+                                </div>
+                            ))}
+                        </dl>
+                    </section>
 
-                    <h2 className={heading}>Free three-month pilot</h2>
-                    <dl className="mt-3 divide-y divide-gray-100">
-                        {PILOT.map(([when, what]) => (
-                            <div key={when} className="grid grid-cols-3 gap-2 py-2">
-                                <dt className="font-medium text-gray-900">{when}</dt>
-                                <dd className="col-span-2">{what}</dd>
-                            </div>
-                        ))}
-                    </dl>
+                    <section className={card}>
+                        <h2 className={heading}>Free three-month pilot</h2>
+                        <dl className="mt-3 divide-y divide-gray-100">
+                            {PILOT.map(([when, what]) => (
+                                <div key={when} className="grid grid-cols-3 gap-2 py-2">
+                                    <dt className="font-medium text-gray-900">{when}</dt>
+                                    <dd className="col-span-2">{what}</dd>
+                                </div>
+                            ))}
+                        </dl>
+                    </section>
+                </div>
 
+                <section className={card}>
                     <h2 className={heading}>Questions</h2>
-                    {FAQ.map(([question, answer]) => (
-                        <div key={question} className="mt-3">
-                            <h3 className="font-medium text-gray-900">{question}</h3>
-                            <p>{answer}</p>
-                        </div>
-                    ))}
+                    <div className="grid gap-x-8 md:grid-cols-2">
+                        {FAQ.map(([question, answer]) => (
+                            <div key={question} className="mt-3">
+                                <h3 className="font-medium text-gray-900">{question}</h3>
+                                <p>{answer}</p>
+                            </div>
+                        ))}
+                    </div>
+                </section>
 
-                    <h2 className={heading}>Talk to us about a pilot</h2>
-                    <p className="mt-1 mb-3">Pick a time for a call, or send us a message.</p>
-                    <PilotBooking />
+                <section className={`${card} grid gap-8 lg:grid-cols-2`}>
+                    <div>
+                        <h2 className={heading}>Talk to us about a pilot</h2>
+                        <p className="mt-1 mb-3">Pick a time for a call, or send us a message.</p>
+                        <PilotBooking />
+                    </div>
+                    <div>
+                        <h2 className={heading}>Send a message</h2>
+                        <PilotRequest />
+                    </div>
+                </section>
 
-                    <h2 className={heading}>Send a message</h2>
-                    <PilotRequest />
-
-                    <p className="mt-6 text-sm text-gray-500">
-                        Crowded Airport is a{" "}
-                        <a href="https://verbeek.ug" className="text-indigo-600 hover:underline">verbeek.ug</a> platform.
-                    </p>
-                </article>
+                <p className="text-center text-sm text-gray-500">
+                    Crowded Airport is a{" "}
+                    <a href="https://verbeek.ug" className="text-indigo-600 hover:underline">verbeek.ug</a> platform.
+                </p>
             </div>
         </main>
     );
