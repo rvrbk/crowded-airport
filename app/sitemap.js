@@ -10,11 +10,18 @@ export default async function sitemap() {
         priority: 1,
     };
 
+    const forAirports = {
+        url: `${siteUrl}/for-airports`,
+        changeFrequency: "monthly",
+        priority: 0.8,
+    };
+
     try {
         const iatas = await getIndexableIatas();
 
         return [
             home,
+            forAirports,
             ...iatas.map((iata) => ({
                 url: `${siteUrl}/airport/${iata}`,
                 changeFrequency: "weekly",
@@ -24,6 +31,6 @@ export default async function sitemap() {
     } catch (error) {
         console.error("Sitemap could not load airports:", error);
 
-        return [home];
+        return [home, forAirports];
     }
 }

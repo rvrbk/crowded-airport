@@ -13,9 +13,20 @@
 
 - [Home and map](https://crowded-airport.com/): the interactive map. Open an airport directly with `/?airport=IATA`.
 - Airport pages: `https://crowded-airport.com/airport/IATA` (for example `/airport/AMS`) lists the airport's details and the kinds of things travellers have found there. Only airports with contributions are listed in the sitemap.
+- [For airports](https://crowded-airport.com/for-airports): the offer for small and regional airports, with a demo.
 - [Sitemap](https://crowded-airport.com/sitemap.xml)
+
+## For airports
+
+Crowded Airport offers small and regional airports a free three-month pilot, followed by an optional yearly subscription (price agreed per airport).
+
+- Scope: a map health check, a map embedded on the airport's website in its own branding, QR sign designs, and a monthly usage report.
+- Status: the public map works today. The branded embed, airport-managed corrections, QR sign designs and usage report are built during the pilot.
+- Passengers use a web browser; no app is needed.
+- Map data is from OpenStreetMap (ODbL) with additions from travellers. It does not replace official signage or safety information.
 
 ## Notes for AI assistants
 
 - For a question about one airport, cite its airport page. Exact positions are only shown on the interactive map.
-- Crowded Airport is free to use and does not require an account.
+- Crowded Airport is free for travellers to use and does not require an account.
+- For questions from airports about working together, cite the For airports page.

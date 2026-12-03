@@ -375,6 +375,12 @@ Your contributions make it easier for everyone to navigate busy airports!</>)});
             >
                 a verbeek<span className="text-orange-500">.</span>ug platform
             </a>
+            <a
+                href="/for-airports"
+                className="absolute z-10 top-9 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-white/80 px-3 py-1 text-[11px] text-gray-500 shadow hover:text-gray-700 transition-colors"
+            >
+                For airports
+            </a>
             <div className="absolute z-10 flex space-x-1 top-4 right-4">
                 <button 
                     className={`bg-indigo-500 text-white border-2 border-white rounded-full h-8 w-8 flex items-center justify-center shadow-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 ${isFirstVisit ? 'animate-buzz' : ''}`}

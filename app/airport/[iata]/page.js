@@ -177,6 +177,11 @@ export default async function AirportPage({ params }) {
                         </>
                     )}
 
+                    <p className="mt-6 text-sm text-gray-700">
+                        Do you run this airport?{" "}
+                        <Link href="/for-airports" className="text-indigo-600 hover:underline">See what we offer airports</Link>.
+                    </p>
+
                     <p className="mt-6 text-xs text-gray-500">
                         Locations are contributed by travellers and may be incomplete or out of date. Check airport signage when in doubt.
                         Some locations come from{" "}
