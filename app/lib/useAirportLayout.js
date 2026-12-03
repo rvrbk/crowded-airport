@@ -4,13 +4,16 @@ const RETRY_MS = 6000;
 const MAX_ATTEMPTS = 20;
 
 /**
- * The runways, terminals and boundary of the selected airport, or null while loading / unavailable.
+ * The runways, terminals and boundary of the selected airport (null while loading or unavailable),
+ * and whether they are still being loaded.
  */
 export function useAirportLayout(iata) {
     const [layout, setLayout] = useState(null);
+    const [loading, setLoading] = useState(false);
 
     useEffect(() => {
         setLayout(null);
+        setLoading(Boolean(iata));
 
         if (!iata) {
             return;
@@ -30,11 +33,18 @@ export function useAirportLayout(iata) {
 
                     if (data && data.available) {
                         setLayout(data);
+                        setLoading(false);
                     } else if (data && data.pending && ++attempts < MAX_ATTEMPTS) {
                         timer = setTimeout(load, RETRY_MS);
+                    } else {
+                        setLoading(false);
                     }
                 })
-                .catch(() => {});
+                .catch(() => {
+                    if (!cancelled) {
+                        setLoading(false);
+                    }
+                });
         };
 
         load();
@@ -45,5 +55,5 @@ export function useAirportLayout(iata) {
         };
     }, [iata]);
 
-    return layout;
+    return { layout, loading };
 }

@@ -31,7 +31,7 @@ export default function Home() {
     const [pinMode, setPinMode] = useState(false);
     const popupButton = useRef(null);
     const traffic = useTraffic(selectedAirport ? selectedAirport.iata : null);
-    const airportLayout = useAirportLayout(selectedAirport ? selectedAirport.iata : null);
+    const { layout: airportLayout, loading: layoutLoading } = useAirportLayout(selectedAirport ? selectedAirport.iata : null);
     
     
     const handleWhereAmIClick = () => {
@@ -411,6 +411,12 @@ Your contributions make it easier for everyone to navigate busy airports!</>)});
             >
                 For airports
             </a>
+            {layoutLoading && (
+                <div role="status" className="pointer-events-none absolute z-10 top-[4.25rem] left-1/2 -translate-x-1/2 flex items-center gap-2 whitespace-nowrap rounded-full bg-white/95 px-3 py-1.5 text-xs text-indigo-700 shadow-xl">
+                    <span aria-hidden="true" className="h-3 w-3 animate-spin rounded-full border-2 border-indigo-500 border-t-transparent"></span>
+                    Loading the airport outline…
+                </div>
+            )}
             <div className="absolute z-10 flex space-x-1 top-4 right-4">
                 <button 
                     className={`bg-indigo-500 text-white border-2 border-white rounded-full h-8 w-8 flex items-center justify-center shadow-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 ${isFirstVisit ? 'animate-buzz' : ''}`}
