@@ -115,7 +115,7 @@ export default function ForAirportsPage() {
 
                 <section className={card}>
                     <h2 className={heading}>Try it</h2>
-                    <p className="mt-1 text-sm">An example with a made-up airport. Tap a marker, press Navigate, filter by category or change the colours.</p>
+                    <p className="mt-1 text-sm">Search, filters and popups work as on our public map today, shown here with a made-up airport. The floor plan and the colour switch illustrate what is built for your airport during the pilot.</p>
                     <Demo />
                     <p className="mt-2 text-sm">
                         For the public map of real airports, <Link href="/" className="text-indigo-600 hover:underline">open Crowded Airport</Link>.

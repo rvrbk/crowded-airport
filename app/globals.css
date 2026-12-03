@@ -104,20 +104,3 @@
         left: 25rem;
     }
 }
-
-/* The walking route in the demo on the For airports page: the dashes march towards the destination. */
-.demo-route {
-    animation: demo-route 0.8s linear infinite;
-}
-
-@keyframes demo-route {
-    to {
-        stroke-dashoffset: -24;
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .demo-route {
-        animation: none;
-    }
-}
