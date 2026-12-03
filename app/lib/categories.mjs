@@ -12,16 +12,17 @@ export const CATEGORIES = [
     { id: 'other', label: 'Other', emoji: '📍', color: '#6366f1' },
 ];
 
-// Abstract line symbols, one per category, as SVG paths on a 24×24 grid. Used by the filters and map pins.
+// Solid pictograms, one per category: SVG paths on a 24×24 grid, filled with the even-odd rule so that
+// shapes drawn inside another become holes. Used by the filters and map pins.
 export const CATEGORY_SYMBOLS = {
-    food: 'M8 3v18M5 3v5a3 3 0 0 0 6 0V3M17 21V3c-3 2-3 8 0 10',
-    coffee: 'M5 9h11v5a5.5 5.5 0 0 1-11 0zM16 10h1a2.5 2.5 0 0 1 0 5h-1M9 3v3M12 3v3',
-    shops: 'M5 8h14v13H5zM9 8V6a3 3 0 0 1 6 0v2',
-    transport: 'M4 12h15M13 6l6 6-6 6',
-    toilets: 'M7 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM7 11v9M17 11l-3 9h6zM12 4v16',
-    lounges: 'M3 8v11M3 15h18v4M21 15v-2a3 3 0 0 0-3-3h-7v5',
-    services: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5M12 8v.01',
-    other: 'M5 12h.01M12 12h.01M19 12h.01',
+    food: 'M6 2h1.5v6H9V2h1.5v6H12V2h1v7a3 3 0 0 1-2.5 3v10h-3V12A3 3 0 0 1 5 9V2zM19 2v20h-3v-8h-2V8c0-3 2-6 5-6z',
+    coffee: 'M4 8h13v7a6.5 6.5 0 0 1-13 0zM17 10h1a3.5 3.5 0 0 1 0 7h-1.4l.4-2h1a1.5 1.5 0 0 0 0-3h-1zM3 22h16v1.8H3zM8 2h2v4H8zM12 2h2v4h-2z',
+    shops: 'M8 7V6a4 4 0 0 1 8 0v1h3l1 15H4L5 7zm2 0h4V6a2 2 0 0 0-4 0z',
+    transport: 'M8 3h8a3 3 0 0 1 3 3v12H5V6a3 3 0 0 1 3-3zM7 6v5h10V6zM7.2 14.5a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0 -2.6 0zM14.2 14.5a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0 -2.6 0zM6 18h3v3H6zM15 18h3v3h-3z',
+    toilets: 'M3.5 4a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0zM3.5 10a2 2 0 0 1 2-2h1a2 2 0 0 1 2 2v6h-1v6h-3v-6h-1zM11.5 2h1v20h-1zM15.5 4a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0zM18 8l4 10h-2.5v4h-3v-4H14z',
+    lounges: 'M2 6h3v8h17v7h-3v-3H5v3H2zM6 11a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0zM12 9h6a4 4 0 0 1 4 4v1H12z',
+    services: 'M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0zM10.2 7a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0 -3.6 0zM10.5 11.5a1.5 1.5 0 0 1 3 0v5a1.5 1.5 0 0 1-3 0z',
+    other: 'M2.5 12a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0zM9.5 12a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0zM16.5 12a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0z',
 };
 
 const BY_ID = new Map(CATEGORIES.map((category) => [category.id, category]));

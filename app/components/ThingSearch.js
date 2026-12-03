@@ -6,7 +6,7 @@ import { CATEGORIES, CATEGORY_SYMBOLS, getCategory, resolveCategory } from '../l
 const formatDistance = (meters) => meters < 1000 ? `${Math.round(meters / 10) * 10} m` : `${(meters / 1000).toFixed(1)} km`;
 
 const CategorySymbol = ({ category, className }) => (
-    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className={`${className} shrink-0`}>
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" fillRule="evenodd" className={`${className} shrink-0`}>
         <path d={CATEGORY_SYMBOLS[category.id]} />
     </svg>
 );
