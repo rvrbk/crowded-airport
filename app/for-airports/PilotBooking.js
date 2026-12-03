@@ -2,9 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 
-// Pointy (Lore) booking. Uses the general introduction meeting until a "crowded-airport-pilot" booking type exists;
-// the styling comes from the Pointy site "crowded-airport".
-const BOOKING_URL = "https://lore.verbeek.ug/pointy/introduction?site=crowded-airport";
+// The "Crowded Airport Pilot" booking type in Pointy (Lore), styled by the Pointy site "crowded-airport".
+const BOOKING_URL = "https://lore.verbeek.ug/pointy/crowded-airport-pilot?site=crowded-airport";
 
 export default function PilotBooking() {
     const dialog = useRef(null);
