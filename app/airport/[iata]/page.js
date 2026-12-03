@@ -180,6 +180,9 @@ export default async function AirportPage({ params }) {
                     <p className="mt-6 text-sm text-gray-700">
                         Do you run this airport?{" "}
                         <Link href="/for-airports" className="text-indigo-600 hover:underline">See what we offer airports</Link>.
+                        {" "}You can also download a QR code to hang up that opens this map:{" "}
+                        <a href={`/airport/${airport.iata}/qr`} className="text-indigo-600 hover:underline">SVG</a> or{" "}
+                        <a href={`/airport/${airport.iata}/qr?format=png`} className="text-indigo-600 hover:underline">PNG</a>.
                     </p>
 
                     <p className="mt-6 text-xs text-gray-500">

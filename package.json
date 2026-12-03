@@ -26,6 +26,7 @@
     "nextjs-google-analytics": "^2.3.7",
     "nodemailer": "^6.9.16",
     "prisma": "^5.19.1",
+    "qrcode": "^1.5.4",
     "react": "^18",
     "react-dom": "^18",
     "react-leaflet": "^4.2.1",
