@@ -46,7 +46,7 @@ const FAQ = [
     ["What does it cost?", "The three-month pilot is free. Continuing afterwards is a yearly subscription, with the price agreed per airport. There is no obligation to continue."],
     ["Where does the map data come from?", "From OpenStreetMap (© OpenStreetMap contributors, Open Database License), with additions and votes from travellers and corrections made with your airport."],
     ["Is the branded map already available?", "The public map at crowded-airport.com works today. The branded embed, airport-managed corrections, QR codes and monthly report are built for your airport during the pilot."],
-    ["What do you need from us?", "One contact person, a current floor plan, your logo and colours, permission to hang up QR codes, and feedback during the pilot. Who prints and hangs them is agreed up front."],
+    ["What do you need from us?", "One contact person, a current floor plan so we can check where things are, your logo and colours, permission to hang up QR codes, and feedback during the pilot. Who prints and hangs them is agreed up front."],
     ["Does it replace airport signage?", "No. It is a passenger aid and does not replace official signage or safety and operational information."],
 ];
 
@@ -115,7 +115,7 @@ export default function ForAirportsPage() {
 
                 <section className={card}>
                     <h2 className={heading}>Try it</h2>
-                    <p className="mt-1 text-sm">Search, filters and popups work as on our public map today, shown here with a made-up airport. The floor plan and the colour switch illustrate what is built for your airport during the pilot.</p>
+                    <p className="mt-1 text-sm">Search, filters and popups work as on our public map today, shown here with a made-up airport. The colour switch illustrates the branding built for your airport during the pilot.</p>
                     <Demo />
                     <p className="mt-2 text-sm">
                         For the public map of real airports, <Link href="/" className="text-indigo-600 hover:underline">open Crowded Airport</Link>.

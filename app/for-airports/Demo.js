@@ -6,7 +6,7 @@ import { HandThumbDownIcon, HandThumbUpIcon, MapPinIcon } from "@heroicons/react
 import { CATEGORIES, CATEGORY_SYMBOLS, getCategory } from "../lib/categories.mjs";
 
 // This demo only shows what the public map does today (see ThingSearch, Map and PopupContents).
-// The floor plan and colour switch illustrate the pilot, and the page says so.
+// The colour switch illustrates the pilot, and the page says so.
 const BRANDS = [
     { name: "Crowded Airport", color: "#6366f1" },
     { name: "Teal", color: "#0f766e" },
@@ -16,17 +16,17 @@ const BRANDS = [
 const WIDTH = 600;
 const HEIGHT = 340;
 
-// A made-up terminal: positions are in the coordinates of the 600×340 drawing below.
+// A made-up airport: positions are in the coordinates of the 600×340 drawing below.
 const PLACES = [
-    { id: 1, thing: "Coffee shop", category: "coffee", x: 330, y: 130, verified: "Verified today" },
-    { id: 2, thing: "Coffee shop", category: "coffee", x: 150, y: 255, verified: "Verified 3 days ago" },
-    { id: 3, thing: "Restaurant", category: "food", x: 450, y: 130, verified: "Verified 12 days ago" },
-    { id: 4, thing: "Toilets", category: "toilets", x: 390, y: 185, verified: "Verified today" },
-    { id: 5, thing: "Toilets", category: "toilets", x: 270, y: 255, verified: "Verified 5 days ago" },
-    { id: 6, thing: "Travel shop", category: "shops", x: 270, y: 185, verified: "Verified 8 days ago" },
-    { id: 7, thing: "Lounge", category: "lounges", x: 520, y: 180, verified: "Verified 20 days ago" },
-    { id: 8, thing: "Information desk", category: "services", x: 140, y: 150, verified: "Verified yesterday" },
-    { id: 9, thing: "Taxi rank", category: "transport", x: 110, y: 312, verified: "Verified 2 days ago" },
+    { id: 1, thing: "Coffee shop", category: "coffee", x: 300, y: 165, verified: "Verified today" },
+    { id: 2, thing: "Coffee shop", category: "coffee", x: 215, y: 185, verified: "Verified 3 days ago" },
+    { id: 3, thing: "Restaurant", category: "food", x: 365, y: 165, verified: "Verified 12 days ago" },
+    { id: 4, thing: "Toilets", category: "toilets", x: 335, y: 190, verified: "Verified today" },
+    { id: 5, thing: "Toilets", category: "toilets", x: 250, y: 160, verified: "Verified 5 days ago" },
+    { id: 6, thing: "Travel shop", category: "shops", x: 400, y: 188, verified: "Verified 8 days ago" },
+    { id: 7, thing: "Lounge", category: "lounges", x: 440, y: 162, verified: "Verified 20 days ago" },
+    { id: 8, thing: "Information desk", category: "services", x: 180, y: 162, verified: "Verified yesterday" },
+    { id: 9, thing: "Taxi rank", category: "transport", x: 230, y: 258, verified: "Verified 2 days ago" },
 ];
 
 // One search option per name: choosing it shows every place with that name, as the real map does.
@@ -137,25 +137,28 @@ export default function Demo() {
 
                 <div className="min-w-0 flex-1 bg-gray-100 lg:flex lg:items-center">
                     <div className="relative w-full">
-                        <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="block w-full" role="group" aria-label="Floor plan of a fictional terminal">
-                            <g fill="#fff" stroke="#d1d5db" strokeWidth="2">
-                                <rect x="40" y="90" width="520" height="120" rx="10" />
-                                <rect x="40" y="220" width="320" height="70" rx="10" />
+                        <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="block w-full" role="group" aria-label="Map of a fictional airport">
+                            {/* Streets, then the airport drawn over them in the same layers as AirportOverlay on the real map. */}
+                            <rect width={WIDTH} height={HEIGHT} fill="#efefef" />
+                            <g fill="none" stroke="#fff" strokeLinecap="round" strokeLinejoin="round">
+                                <path d="M-10 305 C120 285 190 290 300 292 S500 270 610 232" strokeWidth="11" />
+                                <path d="M105 292 V225 Q105 210 125 210 H430 Q455 210 465 230 L478 277" strokeWidth="7" />
+                                <path d="M180 210 V292 M285 210 V292 M285 250 H370 V292 M520 262 L545 350 M60 297 L40 350" strokeWidth="5" />
                             </g>
-                            <line x1="215" y1="90" x2="215" y2="210" stroke="#9ca3af" strokeWidth="2" strokeDasharray="6 5" />
-                            <g fill="#6b7280" fontSize="12">
-                                <text x="55" y="110">Check-in</text>
-                                <text x="225" y="110">Departures</text>
-                                <text x="300" y="238">Arrivals</text>
-                                <text x="210" y="203" textAnchor="end">Security →</text>
+                            <polygon points="30,30 575,20 590,150 520,225 150,205 40,150" fill={brand.color} fillOpacity="0.07" stroke={brand.color} strokeOpacity="0.35" />
+                            <rect x="150" y="105" width="320" height="45" fill={brand.color} fillOpacity="0.18" />
+                            <g fill="none" stroke={brand.color} strokeOpacity="0.45" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round">
+                                <path d="M70 55 L130 100 H500 L545 55 M220 100 V55 M390 100 V55" />
                             </g>
-                            <g fill="#9ca3af" fontSize="12" textAnchor="middle">
-                                {[1, 2, 3, 4].map((gate) => (
-                                    <g key={gate}>
-                                        <rect x={200 + gate * 75} y="60" width="30" height="30" fill="#e5e7eb" />
-                                        <text x={215 + gate * 75} y="52">A{gate}</text>
-                                    </g>
-                                ))}
+                            <line x1="55" y1="55" x2="555" y2="55" stroke={brand.color} strokeWidth="14" strokeLinecap="round" />
+                            <g fill="#fdba74" fillOpacity="0.35" stroke="#ea580c" strokeWidth="1.5">
+                                <path d="M165 150 H385 V172 H420 V200 H165 Z" />
+                                <rect x="432" y="150" width="55" height="38" />
+                            </g>
+                            <g fill="#6b7280" fontSize="10" textAnchor="middle">
+                                <text x="305" y="59" fill="#fff">17 / 35</text>
+                                <text x="305" y="233">Airport Road</text>
+                                <text x="105" y="322">Main Road</text>
                             </g>
                             {visible.map((place) => {
                                 const active = selected?.id === place.id;
