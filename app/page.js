@@ -90,6 +90,28 @@ export default function Home() {
         }
     }  
 
+    const handleSurpriseClick = async () => {
+        setLoading(true);
+
+        try {
+            const response = await fetch(`/api/surprise${selectedAirport ? `?exclude=${selectedAirport.iata}` : ''}`);
+            const { iata } = response.ok ? await response.json() : {};
+            const airport = airports.find((candidate) => candidate.iata === iata);
+
+            if (airport) {
+                handleAirportChange(airport);
+                setMessage({ type: 'success', message: `Surprise! Welcome to ${airport.name}.` });
+            } else {
+                setMessage({ type: 'error', message: 'Could not find a surprise right now. Please try again.' });
+            }
+        } catch (error) {
+            console.error('Error getting a surprise:', error);
+            setMessage({ type: 'error', message: 'Could not find a surprise right now. Please try again.' });
+        }
+
+        setLoading(false);
+    };
+
     const fillThingsByAirport = async (airport) => {
         const { iata } = airport;
         
@@ -325,6 +347,7 @@ Your contributions make it easier for everyone to navigate busy airports!</>)});
                             selectedAirport={selectedAirport}
                             handleAirportChange={handleAirportChange} 
                             handleWhereAmIClick={handleWhereAmIClick}
+                            handleSurpriseClick={handleSurpriseClick}
                             activeForm={activeForm}
                         />
                         {(activeForm === 'thing-search' || activeForm === 'thing') && <ThingSearch
