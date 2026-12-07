@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from 'react';
-import { ArrowLeftIcon } from '@heroicons/react/24/solid';
+import { ArrowLeftIcon, ChevronDownIcon, MagnifyingGlassIcon } from '@heroicons/react/24/solid';
 import haversine from 'haversine-distance';
 import dynamic from 'next/dynamic'
 import AirportSearch from './components/AirportSearch';
@@ -29,6 +29,9 @@ export default function Home() {
     const [showPopup, setShowPopup] = useState(false);
     const [popupContents, setPopupContents] = useState(null);
     const [pinMode, setPinMode] = useState(false);
+    const [panelHidden, setPanelHidden] = useState(false);
+    // An open result already keeps the panel out of the way, apart from its messages.
+    const isPanelHidden = panelHidden && activeForm !== 'thing';
     const popupButton = useRef(null);
     const traffic = useTraffic(selectedAirport ? selectedAirport.iata : null);
     const { layout: airportLayout, loading: layoutLoading } = useAirportLayout(selectedAirport ? selectedAirport.iata : null);
@@ -255,6 +258,9 @@ export default function Home() {
     }, []);
 
     const handlePinPick = (location) => {
+        // The result of the tap is reported in the panel, so bring it back.
+        setPanelHidden(false);
+
         const distanceInMiles = haversine({ latitude: location.lat, longitude: location.lng }, { latitude: selectedAirport.latitude, longitude: selectedAirport.longitude }) / 1609.34;
 
         if (process.env.NEXT_PUBLIC_ENVIRONMENT === 'production' && distanceInMiles > 8) {
@@ -332,8 +338,22 @@ Your contributions make it easier for everyone to navigate busy airports!</>)});
                 }}
                 pinLocation={activeForm === 'add-thing' ? currentLocation : null}
             />
-            <div className={`${activeForm === 'thing' && !message ? 'hidden lg:block' : ''} fixed z-10 bottom-0 inset-x-0 p-3 bg-white/90 backdrop-blur rounded-t-2xl shadow-2xl max-h-[70dvh] overflow-y-auto sm:absolute sm:inset-auto sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:w-80 sm:max-h-none sm:overflow-visible sm:p-0 sm:bg-transparent sm:backdrop-blur-none sm:shadow-none sm:rounded-none lg:top-4 lg:bottom-4 lg:left-4 lg:translate-x-0 lg:translate-y-0 lg:w-96 lg:overflow-y-auto lg:rounded-2xl lg:bg-white/95 lg:p-5 lg:shadow-2xl`}>
+            <div id="search-panel" className={`${activeForm === 'thing' && !message ? 'hidden lg:block' : ''} ${isPanelHidden ? 'max-lg:hidden' : ''} fixed z-10 bottom-0 inset-x-0 p-3 bg-white/90 backdrop-blur rounded-t-2xl shadow-2xl max-h-[70dvh] overflow-y-auto sm:absolute sm:inset-auto sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:w-80 sm:max-h-none sm:overflow-visible sm:p-0 sm:bg-transparent sm:backdrop-blur-none sm:shadow-none sm:rounded-none lg:top-4 lg:bottom-4 lg:left-4 lg:translate-x-0 lg:translate-y-0 lg:w-96 lg:overflow-y-auto lg:rounded-2xl lg:bg-white/95 lg:p-5 lg:shadow-2xl`}>
                 <div className="relative">
+                    {activeForm !== 'thing' && (
+                        <div className="sticky top-0 z-10 flex justify-end mb-2 lg:hidden">
+                            <button
+                                type="button"
+                                onClick={() => setPanelHidden(true)}
+                                aria-controls="search-panel"
+                                aria-expanded="true"
+                                className="flex items-center rounded-full bg-white px-3 py-1.5 text-sm text-indigo-700 shadow-xl focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                            >
+                                <ChevronDownIcon className="h-4 w-4 mr-1" />
+                                Hide
+                            </button>
+                        </div>
+                    )}
                     <div className={`${!message ? 'hidden' : ''} text-center max-w-md mx-auto mb-3 p-2 ${message ? message.type === 'error' ? 'bg-red-100 text-red-700 border-red-400' : message.type === 'info' ? 'bg-indigo-100 text-indigo-700 border-indigo-400' : 'bg-green-100 text-green-700 border-green-400' : ''} border rounded-md shadow-xl`}>
                         <p>{ message ? message.message : '' }</p>
                     </div>
@@ -383,6 +403,18 @@ Your contributions make it easier for everyone to navigate busy airports!</>)});
                     />}
                 </div>
             </div>
+            {isPanelHidden && (
+                <button
+                    type="button"
+                    onClick={() => setPanelHidden(false)}
+                    aria-controls="search-panel"
+                    aria-expanded="false"
+                    className="absolute z-10 top-24 right-4 flex items-center whitespace-nowrap rounded-full bg-indigo-500 px-4 py-2 text-white shadow-xl hover:bg-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-500 lg:hidden"
+                >
+                    <MagnifyingGlassIcon className="h-5 w-5 mr-1" />
+                    Show search
+                </button>
+            )}
             <div className={activeForm !== 'thing' ? 'hidden' : ''}>
                 <button 
                     onClick={() => {
