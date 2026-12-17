@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import Select from 'react-select';
 import haversine from 'haversine-distance';
 import CheckIn from './CheckIn';
+import Games from './Games';
 import { CATEGORIES, CATEGORY_SYMBOLS, getCategory, resolveCategory } from '../lib/categories.mjs';
 
 const formatDistance = (meters) => meters < 1000 ? `${Math.round(meters / 10) * 10} m` : `${(meters / 1000).toFixed(1)} km`;
@@ -93,5 +94,6 @@ export default function ThingSearch({ selectedThing, things, handleThingChange, 
         )}
         <button name="add" onClick={() => setActiveForm('add-thing')} className="w-full mb-3 shadow-xl px-4 py-2 bg-indigo-500 text-white rounded-md shadow hover:bg-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-500">I know where something is</button>
         {selectedAirport && <CheckIn key={selectedAirport.iata} selectedAirport={selectedAirport} />}
+        {selectedAirport && <Games key={selectedAirport.iata} selectedAirport={selectedAirport} />}
     </>);
 }

@@ -14,11 +14,11 @@ datasource db {
 }
 
 model Airport {
-  id              Int       @id @default(autoincrement())
+  id              Int         @id @default(autoincrement())
   name            String
   city            String?
   country         String
-  iata            String    @unique
+  iata            String      @unique
   icao            String
   latitude        Float
   longitude       Float
@@ -29,6 +29,7 @@ model Airport {
   layoutFetchedAt DateTime?
   things          Thing[]
   checkIns        CheckIn[]
+  gameScores      GameScore[]
 
   @@map("Airport")
 }
@@ -105,15 +106,16 @@ model PlacesImport {
 }
 
 model User {
-  id        Int         @id @default(autoincrement())
-  email     String?     @unique
-  password  String?
-  name      String      @default("Traveller")
-  createdAt DateTime    @default(now())
-  UserThing UserThing[]
-  devices   Device[]
-  checkIns  CheckIn[]
-  badges    UserBadge[]
+  id         Int         @id @default(autoincrement())
+  email      String?     @unique
+  password   String?
+  name       String      @default("Traveller")
+  createdAt  DateTime    @default(now())
+  UserThing  UserThing[]
+  devices    Device[]
+  checkIns   CheckIn[]
+  badges     UserBadge[]
+  gameScores GameScore[]
 
   @@map("User")
 }
@@ -195,4 +197,25 @@ model RestoreToken {
   createdAt DateTime  @default(now())
 
   @@map("RestoreToken")
+}
+
+/// The best score of a user in one mini game at one airport on one day. Only travellers who checked in there that day can have one.
+model GameScore {
+  id        Int      @id @default(autoincrement())
+  user      User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  user_id   Int
+  airport   Airport  @relation(fields: [iata], references: [iata])
+  iata      String
+  game      String
+  day       String
+  score     Int
+  marked    Int      @default(0)
+  lines     Int      @default(0)
+  correct   Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([user_id, iata, game, day])
+  @@index([iata, day])
+  @@map("GameScore")
 }

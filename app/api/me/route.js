@@ -26,7 +26,7 @@ export async function GET() {
 
         return NextResponse.json({
             hasEmail: Boolean(known?.user.email),
-            stats: known ? await userStats(known.user.id) : { checkIns: 0, airports: 0, countries: 0 },
+            stats: known ? await userStats(known.user.id) : { checkIns: 0, airports: 0, countries: 0, gamesPlayed: 0, bingoLines: 0, bingoBlackout: false, perfectTrivia: false },
             badges: BADGES.map(({ id, name, description }) => ({
                 id,
                 name,

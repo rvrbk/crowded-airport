@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import { cookies } from 'next/headers';
 import { prisma } from './prisma';
 import { BADGES } from './badges.mjs';
+import { BINGO_SIZE, TRIVIA_QUESTION_COUNT } from './games.mjs';
 
 export const DEVICE_COOKIE = 'ca_device';
 const DEVICE_COOKIE_MAX_AGE = 60 * 60 * 24 * 400;
@@ -68,15 +69,21 @@ export async function createAnonymousUser() {
  * Totals the badges are earned on.
  *
  * @param {number} userId
- * @returns {Promise<{ checkIns: number, airports: number, countries: number }>}
+ * @returns {Promise<import('./badges.mjs').Stats>}
  */
 export async function userStats(userId) {
     const checkIns = await prisma.checkIn.findMany({ where: { user_id: userId }, select: { iata: true, airport: { select: { country: true } } } });
+    const games = await prisma.gameScore.findMany({ where: { user_id: userId }, select: { game: true, lines: true, marked: true, correct: true } });
+    const bingo = games.filter((game) => game.game === 'bingo');
 
     return {
         checkIns: checkIns.length,
         airports: new Set(checkIns.map((checkIn) => checkIn.iata)).size,
         countries: new Set(checkIns.map((checkIn) => checkIn.airport.country)).size,
+        gamesPlayed: games.length,
+        bingoLines: Math.max(0, ...bingo.map((game) => game.lines)),
+        bingoBlackout: bingo.some((game) => game.marked >= BINGO_SIZE * BINGO_SIZE - 1),
+        perfectTrivia: games.some((game) => game.game === 'trivia' && game.correct >= TRIVIA_QUESTION_COUNT),
     };
 }
 
@@ -124,7 +131,21 @@ export async function mergeUsers(fromId, toId) {
             }
         }
 
-        // Check-ins left behind and the badges go with the old user, the badges are recalculated below.
+        const kept = await tx.gameScore.findMany({ where: { user_id: toId } });
+        const movingScores = await tx.gameScore.findMany({ where: { user_id: fromId } });
+
+        for (const score of movingScores) {
+            const same = kept.find((other) => other.iata === score.iata && other.game === score.game && other.day === score.day);
+
+            if (!same) {
+                await tx.gameScore.update({ where: { id: score.id }, data: { user_id: toId } });
+            } else if (score.score > same.score) {
+                await tx.gameScore.delete({ where: { id: same.id } });
+                await tx.gameScore.update({ where: { id: score.id }, data: { user_id: toId } });
+            }
+        }
+
+        // Check-ins and scores left behind and the badges go with the old user, the badges are recalculated below.
         await tx.user.delete({ where: { id: fromId } });
     });
 

@@ -8,6 +8,7 @@
 - Search the airport for things such as coffee, toilets, lost and found, security or baggage.
 - Each thing is shown on a map with a rating. Users confirm or downvote entries, and add things that are missing.
 - Information is user-contributed and may be incomplete or out of date. Check airport signage when in doubt.
+- Travellers can check in at an airport (one check-in per airport per day, with a location check) to earn badges, and anyone who selects an airport can play mini games, while waiting or just for fun: Gate Bingo, a daily bingo card of things to spot at the airport, and Terminal Trivia, ten daily questions about the airport and aviation. Each airport has a leaderboard for today and all time. Progress is kept per browser and can be saved by email. No account is needed.
 
 ## Pages
 
