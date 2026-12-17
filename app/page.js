@@ -22,6 +22,8 @@ export default function Home() {
     const [selectedThing, setSelectedThing] = useState(null);
     const [activeForm, setActiveForm] = useState('airport-search');
     const [currentLocation, setCurrentLocation] = useState(null);
+    // Where "Where am I" found the traveller when no airport is near, shown as a dot on the map.
+    const [userLocation, setUserLocation] = useState(null);
     const [message, setMessage] = useState(null);
     const [loading, setLoading] = useState(false);
     const [airportsLoading, setAirportsLoading] = useState(true);
@@ -51,9 +53,17 @@ export default function Home() {
                 const isProduction = process.env.NEXT_PUBLIC_ENVIRONMENT === 'production';
                 let atAirport = null;
                 let nearest = Infinity;
+                let closest = null;
+                let closestMeters = Infinity;
 
                 airports.forEach((airport) => {
-                    const distanceInMiles = haversine(position.coords, { lat: airport.latitude, lng: airport.longitude }) / 1609.34;
+                    const distanceInMeters = haversine(position.coords, { lat: airport.latitude, lng: airport.longitude });
+                    const distanceInMiles = distanceInMeters / 1609.34;
+
+                    if (distanceInMeters < closestMeters) {
+                        closestMeters = distanceInMeters;
+                        closest = airport;
+                    }
 
                     // 8 miles is the size of Atlanta airport, one of the biggest airports in the world
                     if ((!isProduction || distanceInMiles <= 8) && distanceInMiles < nearest) {
@@ -63,6 +73,7 @@ export default function Home() {
                 });
 
                 if (atAirport) {
+                    setUserLocation(null);
                     setCurrentLocation({
                         lat: position.coords.latitude,
                         lng: position.coords.longitude,
@@ -77,9 +88,19 @@ export default function Home() {
                     });
                 }
                 else {
+                    setUserLocation({
+                        lat: position.coords.latitude,
+                        lng: position.coords.longitude,
+                        accuracy: position.coords.accuracy,
+                    });
+
+                    const nearestText = closest
+                        ? `. The nearest airport in the list is ${closest.name}, ${closestMeters < 1000 ? `${Math.round(closestMeters)} m` : `${Math.round(closestMeters / 1000)} km`} away`
+                        : '';
+
                     setMessage({
                         type: 'info',
-                        message: 'You don\'t appear to be at an airport, select one from the list below'
+                        message: `You don't appear to be at an airport. Your location is shown on the map${nearestText}, or select an airport from the list below`
                     });
                 }
             }, (error) => {
@@ -420,6 +441,7 @@ Your contributions make it easier for everyone to navigate busy airports!</>)});
                     }
                 }}
                 pinLocation={activeForm === 'add-thing' ? currentLocation : null}
+                userLocation={userLocation}
             />
             <div id="search-panel" className={`${activeForm === 'thing' && !message ? 'hidden lg:block' : ''} ${isPanelHidden ? 'max-lg:hidden' : ''} fixed z-10 bottom-0 inset-x-0 p-3 bg-white/90 backdrop-blur rounded-t-2xl shadow-2xl max-h-[70dvh] overflow-y-auto sm:absolute sm:inset-auto sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:w-80 sm:max-h-none sm:overflow-visible sm:p-0 sm:bg-transparent sm:backdrop-blur-none sm:shadow-none sm:rounded-none lg:top-4 lg:bottom-4 lg:left-4 lg:translate-x-0 lg:translate-y-0 lg:w-96 lg:overflow-y-auto lg:rounded-2xl lg:bg-white/95 lg:p-5 lg:shadow-2xl`}>
                 <div className="relative">

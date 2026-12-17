@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { MapContainer, TileLayer, Pane, Polygon, Polyline, useMap, useMapEvents, Marker, Popup, CircleMarker, Tooltip } from "react-leaflet";
+import { MapContainer, TileLayer, Pane, Polygon, Polyline, useMap, useMapEvents, Marker, Popup, Circle, CircleMarker, Tooltip } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import L from "leaflet";
 import PopupContents from "./PopupContents";
@@ -60,6 +60,33 @@ const FlyToLocation = ({ coordinates }) => {
     }, [coordinates, map]);
   
     return null;
+};
+
+/**
+ * The traveller's own position when they are not at an airport: a dot with a circle for the accuracy,
+ * and the map moves to it.
+ */
+const UserLocation = ({ location }) => {
+    const map = useMap();
+
+    useEffect(() => {
+        if (location) {
+            map.flyTo([location.lat, location.lng], 10, { duration: 1.2 });
+        }
+    }, [location, map]);
+
+    if (!location) {
+        return null;
+    }
+
+    return (
+        <>
+            {location.accuracy > 0 && <Circle center={[location.lat, location.lng]} radius={location.accuracy} interactive={false} pathOptions={{ color: "#2563eb", weight: 1, fillColor: "#3b82f6", fillOpacity: 0.12 }} />}
+            <CircleMarker center={[location.lat, location.lng]} radius={8} pathOptions={{ color: "#ffffff", weight: 3, fillColor: "#2563eb", fillOpacity: 1 }}>
+                <Tooltip direction="top">You are here</Tooltip>
+            </CircleMarker>
+        </>
+    );
 };
 
 const PLANE_COLORS = { arriving: "#0d9488", departing: "#6366f1" };
@@ -324,7 +351,7 @@ const AirportOverlay = ({ layout }) => {
     );
 };
 
-const Map = ({coordinates, selectedThing, similarThings, appleDevice, setLoading, setMessage, pinMode, onPick, pinLocation, airports, selectedAirport, onAirportClick, aircraft, layout}) => {
+const Map = ({coordinates, selectedThing, similarThings, appleDevice, setLoading, setMessage, pinMode, onPick, pinLocation, airports, selectedAirport, onAirportClick, aircraft, layout, userLocation}) => {
     const selectedMarker = useRef(null);
 
     useEffect(() => {
@@ -344,6 +371,7 @@ const Map = ({coordinates, selectedThing, similarThings, appleDevice, setLoading
             <FlyToLocation coordinates={coordinates} />
             <AirportLayer airports={airports} selectedAirport={selectedAirport} onAirportClick={onAirportClick} />
             <PlaneLayer aircraft={aircraft} />
+            <UserLocation location={userLocation} />
             <PinPicker pinMode={pinMode} onPick={onPick} />
             {pinLocation && <Marker position={[pinLocation.lat, pinLocation.lng]} icon={pinIcon} />}
             {coordinates && selectedThing && (
