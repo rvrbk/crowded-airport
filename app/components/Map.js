@@ -81,8 +81,8 @@ const UserLocation = ({ location }) => {
 
     return (
         <>
-            {location.accuracy > 0 && <Circle center={[location.lat, location.lng]} radius={location.accuracy} interactive={false} pathOptions={{ color: "#2563eb", weight: 1, fillColor: "#3b82f6", fillOpacity: 0.12 }} />}
-            <CircleMarker center={[location.lat, location.lng]} radius={8} pathOptions={{ color: "#ffffff", weight: 3, fillColor: "#2563eb", fillOpacity: 1 }}>
+            {location.accuracy > 0 && <Circle center={[location.lat, location.lng]} radius={location.accuracy} interactive={false} pathOptions={{ color: "#dc2626", weight: 1, fillColor: "#ef4444", fillOpacity: 0.12 }} />}
+            <CircleMarker center={[location.lat, location.lng]} radius={8} pathOptions={{ color: "#ffffff", weight: 3, fillColor: "#dc2626", fillOpacity: 1 }}>
                 <Tooltip direction="top">You are here</Tooltip>
             </CircleMarker>
         </>
