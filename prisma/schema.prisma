@@ -14,20 +14,21 @@ datasource db {
 }
 
 model Airport {
-  id        Int     @id @default(autoincrement())
-  name      String
-  city      String?
-  country   String
-  iata      String  @unique
-  icao      String
-  latitude  Float
-  longitude Float
-  altitude  Int
-  timezone  String?
+  id              Int       @id @default(autoincrement())
+  name            String
+  city            String?
+  country         String
+  iata            String    @unique
+  icao            String
+  latitude        Float
+  longitude       Float
+  altitude        Int
+  timezone        String?
   lastRefreshedAt DateTime?
-  layout    Json?
+  layout          Json?
   layoutFetchedAt DateTime?
-  things    Thing[]
+  things          Thing[]
+  checkIns        CheckIn[]
 
   @@map("Airport")
 }
@@ -105,11 +106,14 @@ model PlacesImport {
 
 model User {
   id        Int         @id @default(autoincrement())
-  email     String      @unique
+  email     String?     @unique
   password  String?
-  name      String
+  name      String      @default("Traveller")
   createdAt DateTime    @default(now())
   UserThing UserThing[]
+  devices   Device[]
+  checkIns  CheckIn[]
+  badges    UserBadge[]
 
   @@map("User")
 }
@@ -126,18 +130,69 @@ model UserThing {
 }
 
 model RefreshRun {
-  id          Int       @id @default(autoincrement())
-  startedAt   DateTime  @default(now())
-  finishedAt  DateTime?
-  airports    Int       @default(0)
-  requests    Int       @default(0)
-  added       Int       @default(0)
-  updated     Int       @default(0)
-  stale       Int       @default(0)
-  expired     Int       @default(0)
-  failures    Int       @default(0)
-  budgetHit   Boolean   @default(false)
-  errors      String?
+  id         Int       @id @default(autoincrement())
+  startedAt  DateTime  @default(now())
+  finishedAt DateTime?
+  airports   Int       @default(0)
+  requests   Int       @default(0)
+  added      Int       @default(0)
+  updated    Int       @default(0)
+  stale      Int       @default(0)
+  expired    Int       @default(0)
+  failures   Int       @default(0)
+  budgetHit  Boolean   @default(false)
+  errors     String?
 
   @@map("RefreshRun")
+}
+
+/// A browser that holds the cookie of a user. Only the hash of the cookie value is stored.
+model Device {
+  id         Int      @id @default(autoincrement())
+  tokenHash  String   @unique
+  user       User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  user_id    Int
+  createdAt  DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+
+  @@index([user_id])
+  @@map("Device")
+}
+
+/// One check-in per user per airport per day, which keeps spamming out.
+model CheckIn {
+  id        Int      @id @default(autoincrement())
+  user      User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  user_id   Int
+  airport   Airport  @relation(fields: [iata], references: [iata])
+  iata      String
+  day       String
+  createdAt DateTime @default(now())
+
+  @@unique([user_id, iata, day])
+  @@index([iata])
+  @@map("CheckIn")
+}
+
+model UserBadge {
+  id        Int      @id @default(autoincrement())
+  user      User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  user_id   Int
+  badge     String
+  awardedAt DateTime @default(now())
+
+  @@unique([user_id, badge])
+  @@map("UserBadge")
+}
+
+/// An emailed link that attaches a browser to the user who owns the email address. Single use.
+model RestoreToken {
+  id        Int       @id @default(autoincrement())
+  tokenHash String    @unique
+  email     String
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@map("RestoreToken")
 }

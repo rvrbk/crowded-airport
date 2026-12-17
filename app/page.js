@@ -306,6 +306,33 @@ export default function Home() {
     });
 
     useEffect(() => {
+        const restoreToken = new URLSearchParams(window.location.search).get('restore');
+
+        if (!restoreToken) {
+            return;
+        }
+
+        // Take the secret out of the address bar and the history before anything else happens.
+        const url = new URL(window.location.href);
+        url.searchParams.delete('restore');
+        window.history.replaceState({}, '', url.pathname + url.search);
+
+        fetch('/api/restore', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ token: restoreToken }),
+        })
+            .then(async (response) => {
+                const data = await response.json();
+
+                setMessage(response.ok
+                    ? { type: 'success', message: 'Your check-ins and badges are saved on this device.' }
+                    : { type: 'error', message: data.error || 'Could not restore your progress.' });
+            })
+            .catch(() => setMessage({ type: 'error', message: 'Could not restore your progress. Check your connection and open the link again.' }));
+    }, []);
+
+    useEffect(() => {
         const hasVisited = localStorage.getItem('hasVisited');
         if (!hasVisited) {
             setIsFirstVisit(true);
@@ -437,6 +464,7 @@ Your contributions make it easier for everyone to navigate busy airports!</>)});
                             }}
                             currentLocation={currentLocation}
                             traffic={traffic}
+                            selectedAirport={selectedAirport}
                             onWatchPlanes={() => setCoordinates({ lat: selectedAirport.latitude, lng: selectedAirport.longitude, zoom: 11 })}
                         />}
                     </div>
