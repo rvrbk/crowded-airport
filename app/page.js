@@ -24,6 +24,8 @@ export default function Home() {
     const [currentLocation, setCurrentLocation] = useState(null);
     const [message, setMessage] = useState(null);
     const [loading, setLoading] = useState(false);
+    const [airportsLoading, setAirportsLoading] = useState(true);
+    const [moreAirportsLoading, setMoreAirportsLoading] = useState(true);
     const [appleDevice, isAppleDevice] = useState(false);
     const [isFirstVisit, setIsFirstVisit] = useState(false);
     const [showPopup, setShowPopup] = useState(false);
@@ -196,37 +198,91 @@ export default function Home() {
     }
 
     useEffect(() => {
+        let cancelled = false;
+        let requestedHandled = false;
+
+        const openRequestedAirport = (list) => {
+            const requestedIata = new URLSearchParams(window.location.search).get('airport');
+            const requestedAirport = requestedIata && !requestedHandled
+                ? list.find((airport) => airport.iata === requestedIata.toUpperCase())
+                : null;
+
+            if (requestedAirport) {
+                requestedHandled = true;
+                handleAirportChange(requestedAirport);
+            }
+        };
+
+        const getKnownPosition = async () => {
+            if (!navigator.geolocation || !navigator.permissions) {
+                return null;
+            }
+
+            try {
+                const permission = await navigator.permissions.query({ name: 'geolocation' });
+
+                if (permission.state !== 'granted') {
+                    return null;
+                }
+
+                return await new Promise((resolve) => {
+                    navigator.geolocation.getCurrentPosition(
+                        (position) => resolve(position.coords),
+                        () => resolve(null),
+                        { timeout: 3000, maximumAge: 10 * 60 * 1000 }
+                    );
+                });
+            } catch (error) {
+                return null;
+            }
+        };
+
         async function handleAirports() {
             try {
-                const response = await fetch('/api/airport', {
-                    method: 'GET',
-                    headers: {
-                        'Content-Type': 'application/json',
-                    },
-                });
-            
+                // A small list near the visitor arrives first, so the page is usable on a slow connection
+                // while the full list loads.
+                const position = await getKnownPosition();
+
+                if (position) {
+                    const nearbyResponse = await fetch(`/api/airport?lat=${position.latitude}&lng=${position.longitude}`);
+
+                    if (nearbyResponse.ok && !cancelled) {
+                        const nearby = await nearbyResponse.json();
+                        setAirports(nearby);
+                        setAirportsLoading(false);
+                        openRequestedAirport(nearby);
+                    }
+                }
+
+                const response = await fetch('/api/airport');
+
+                if (cancelled) {
+                    return;
+                }
+
                 if (response.ok) {
                     const data = await response.json();
                     setAirports(data);
-
-                    const requestedIata = new URLSearchParams(window.location.search).get('airport');
-                    const requestedAirport = requestedIata
-                        ? data.find((airport) => airport.iata === requestedIata.toUpperCase())
-                        : null;
-
-                    if (requestedAirport) {
-                        handleAirportChange(requestedAirport);
-                    }
+                    openRequestedAirport(data);
                 } else {
                     setMessage({ type: 'error', message: 'Could not load the airports. Please refresh the page.' });
-                } 
+                }
             } catch (error) {
                 console.error('Error getting data:', error);
                 setMessage({ type: 'error', message: 'Could not load the airports. Please refresh the page.' });
+            } finally {
+                if (!cancelled) {
+                    setAirportsLoading(false);
+                    setMoreAirportsLoading(false);
+                }
             }
         }
 
         handleAirports();
+
+        return () => {
+            cancelled = true;
+        };
     }, []);    
 
     useEffect(() => {
@@ -307,7 +363,7 @@ Your contributions make it easier for everyone to navigate busy airports!</>)});
 
     return (
         <div className={`flex items-center justify-center h-dvh bg-gray-100`}>
-            <div className={`${!loading ? 'hidden' : ''} flex items-center justify-center h-dvh fixed inset-0 z-50 bg-white bg-opacity-70`}>
+            <div role="status" aria-label="Loading" className={`${!loading && !airportsLoading ? 'hidden' : ''} flex items-center justify-center h-dvh fixed inset-0 z-50 bg-white bg-opacity-70`}>
                 <div className="animate-spin rounded-full h-16 w-16 border-t-4 border-indigo-500 border-solid"></div>
             </div>
             <div className="sr-only">
@@ -443,6 +499,12 @@ Your contributions make it easier for everyone to navigate busy airports!</>)});
             >
                 For airports
             </a>
+            {moreAirportsLoading && !airportsLoading && (
+                <div role="status" className="pointer-events-none absolute z-10 top-[7rem] left-1/2 -translate-x-1/2 flex items-center gap-2 whitespace-nowrap rounded-full bg-white/95 px-3 py-1.5 text-xs text-indigo-700 shadow-xl">
+                    <span aria-hidden="true" className="h-3 w-3 animate-spin rounded-full border-2 border-indigo-500 border-t-transparent"></span>
+                    Loading more airports…
+                </div>
+            )}
             {layoutLoading && (
                 <div role="status" className="pointer-events-none absolute z-10 top-[4.25rem] left-1/2 -translate-x-1/2 flex items-center gap-2 whitespace-nowrap rounded-full bg-white/95 px-3 py-1.5 text-xs text-indigo-700 shadow-xl">
                     <span aria-hidden="true" className="h-3 w-3 animate-spin rounded-full border-2 border-indigo-500 border-t-transparent"></span>
