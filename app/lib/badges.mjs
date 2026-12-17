@@ -1,7 +1,7 @@
 /**
  * Every badge a traveller can earn by checking in and playing. `earned` receives the totals of one user.
  *
- * @typedef {{ checkIns: number, airports: number, countries: number, gamesPlayed: number, bingoLines: number, bingoBlackout: boolean, perfectTrivia: boolean }} Stats
+ * @typedef {{ checkIns: number, airports: number, countries: number, gamesPlayed: number, bingoLines: number, bingoBlackout: boolean, perfectTrivia: boolean, reviews: number }} Stats
  * @type {{ id: string, name: string, description: string, earned: (stats: Stats) => boolean }[]}
  */
 export const BADGES = [
@@ -16,6 +16,8 @@ export const BADGES = [
     { id: 'bingo-line', name: 'Bingo!', description: 'Complete a line in Gate Bingo', earned: (stats) => stats.bingoLines >= 1 },
     { id: 'bingo-blackout', name: 'Full house', description: 'Spot every square in Gate Bingo', earned: (stats) => stats.bingoBlackout },
     { id: 'trivia-perfect', name: 'Know-it-all', description: 'Answer every Terminal Trivia question right', earned: (stats) => stats.perfectTrivia },
+    { id: 'first-review', name: 'Critic', description: 'Write a review of an airport', earned: (stats) => stats.reviews >= 1 },
+    { id: 'three-reviews', name: 'Travel journalist', description: 'Review 3 different airports', earned: (stats) => stats.reviews >= 3 },
 ];
 
 /**

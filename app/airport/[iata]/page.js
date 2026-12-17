@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Logo from "../../components/Logo";
 import { notFound, permanentRedirect } from "next/navigation";
+import { airportReviews } from "../../lib/reviewData";
 import { getAirportWithThings, getRelatedAirports, groupThings, siteUrl } from "../../lib/airports";
 
 export const revalidate = 3600;
@@ -65,6 +66,7 @@ export default async function AirportPage({ params }) {
     const groups = groupThings(airport.things);
     const url = `${siteUrl}/airport/${airport.iata}`;
     const relatedAirports = await getRelatedAirports(airport);
+    const reviews = await airportReviews(airport.iata);
 
     const structuredData = {
         "@context": "https://schema.org",
@@ -151,6 +153,30 @@ export default async function AirportPage({ params }) {
                         <p className="mt-3 text-gray-700">
                             Nobody has added anything for this airport yet. If you know where things are, you can be the first.
                         </p>
+                    )}
+
+                    {reviews.count > 0 && (
+                        <>
+                            <h2 className="mt-8 text-lg font-semibold text-gray-900">
+                                Reviews of {airport.name}
+                            </h2>
+                            <p className="mt-2 text-gray-700">
+                                <span className="text-xl font-semibold text-gray-900">{reviews.average}</span> out of 5, from {reviews.count} {reviews.count === 1 ? "traveller" : "travellers"} who checked in here.
+                            </p>
+                            <ul className="mt-3 divide-y divide-gray-100">
+                                {reviews.reviews.slice(0, 5).map((review) => (
+                                    <li key={review.id} className="py-2 text-gray-700">
+                                        <p className="text-sm">
+                                            <span className="text-amber-500" aria-label={`${review.stars} out of 5 stars`}>{"★".repeat(review.stars)}</span>
+                                            <span className="text-gray-300" aria-hidden="true">{"★".repeat(5 - review.stars)}</span>
+                                            <span className="ml-2 text-xs text-gray-500">{review.createdAt.slice(0, 10)}</span>
+                                        </p>
+                                        <p className="mt-1 break-words whitespace-pre-line">{review.text}</p>
+                                    </li>
+                                ))}
+                            </ul>
+                            <p className="mt-2 text-xs text-gray-500">Only travellers who checked in at the airport can write a review. Open the interactive map to write yours.</p>
+                        </>
                     )}
 
                     <Link

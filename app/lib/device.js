@@ -74,6 +74,7 @@ export async function createAnonymousUser() {
 export async function userStats(userId) {
     const checkIns = await prisma.checkIn.findMany({ where: { user_id: userId }, select: { iata: true, airport: { select: { country: true } } } });
     const games = await prisma.gameScore.findMany({ where: { user_id: userId }, select: { game: true, lines: true, marked: true, correct: true } });
+    const reviews = await prisma.review.count({ where: { user_id: userId } });
     const bingo = games.filter((game) => game.game === 'bingo');
 
     return {
@@ -84,6 +85,7 @@ export async function userStats(userId) {
         bingoLines: Math.max(0, ...bingo.map((game) => game.lines)),
         bingoBlackout: bingo.some((game) => game.marked >= BINGO_SIZE * BINGO_SIZE - 1),
         perfectTrivia: games.some((game) => game.game === 'trivia' && game.correct >= TRIVIA_QUESTION_COUNT),
+        reviews,
     };
 }
 
@@ -142,6 +144,15 @@ export async function mergeUsers(fromId, toId) {
             } else if (score.score > same.score) {
                 await tx.gameScore.delete({ where: { id: same.id } });
                 await tx.gameScore.update({ where: { id: score.id }, data: { user_id: toId } });
+            }
+        }
+
+        const keptReviews = await tx.review.findMany({ where: { user_id: toId }, select: { iata: true } });
+        const reviewed = new Set(keptReviews.map((review) => review.iata));
+
+        for (const review of await tx.review.findMany({ where: { user_id: fromId } })) {
+            if (!reviewed.has(review.iata)) {
+                await tx.review.update({ where: { id: review.id }, data: { user_id: toId } });
             }
         }
 

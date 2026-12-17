@@ -9,11 +9,12 @@
 - Each thing is shown on a map with a rating. Users confirm or downvote entries, and add things that are missing.
 - Information is user-contributed and may be incomplete or out of date. Check airport signage when in doubt.
 - Travellers can check in at an airport (one check-in per airport per day, with a location check) to earn badges, and anyone who selects an airport can play mini games, while waiting or just for fun: Gate Bingo, a daily bingo card of things to spot at the airport, and Terminal Trivia, ten daily questions about the airport and aviation. Each airport has a leaderboard for today and all time. Progress is kept per browser and can be saved by email. No account is needed.
+- Travellers who checked in at an airport in the last three days can write one review of it: 1 to 5 stars, a text, and optional ratings for cleanliness, security wait, food, Wi-Fi, seating and signage. They can update it later. Reviews are anonymous, other travellers can report them, and the average rating and newest reviews show on the airport page.
 
 ## Pages
 
 - [Home and map](https://crowded-airport.com/): the interactive map. Open an airport directly with `/?airport=IATA`.
-- Airport pages: `https://crowded-airport.com/airport/IATA` (for example `/airport/AMS`) lists the airport's details and the kinds of things travellers have found there. Only airports with contributions are listed in the sitemap.
+- Airport pages: `https://crowded-airport.com/airport/IATA` (for example `/airport/AMS`) lists the airport's details, the kinds of things travellers have found there, and its average rating and newest reviews when it has any. Only airports with contributions are listed in the sitemap.
 - [For airports](https://crowded-airport.com/for-airports): the offer for small and regional airports, with a demo.
 - [Sitemap](https://crowded-airport.com/sitemap.xml)
 

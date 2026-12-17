@@ -30,6 +30,7 @@ model Airport {
   things          Thing[]
   checkIns        CheckIn[]
   gameScores      GameScore[]
+  reviews         Review[]
 
   @@map("Airport")
 }
@@ -116,6 +117,8 @@ model User {
   checkIns   CheckIn[]
   badges     UserBadge[]
   gameScores GameScore[]
+  reviews    Review[]
+  reports    ReviewReport[]
 
   @@map("User")
 }
@@ -218,4 +221,42 @@ model GameScore {
   @@unique([user_id, iata, game, day])
   @@index([iata, day])
   @@map("GameScore")
+}
+
+/// The review of one airport by a traveller who checked in there recently. One per user per airport, and the user can update it.
+model Review {
+  id          Int            @id @default(autoincrement())
+  user        User           @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  user_id     Int
+  airport     Airport        @relation(fields: [iata], references: [iata])
+  iata        String
+  stars       Int
+  text        String
+  cleanliness Int?
+  security    Int?
+  food        Int?
+  wifi        Int?
+  seating     Int?
+  signage     Int?
+  hidden      Boolean        @default(false)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  reports     ReviewReport[]
+
+  @@unique([user_id, iata])
+  @@index([iata, hidden, createdAt])
+  @@map("Review")
+}
+
+/// A traveller reporting a review. One report per user per review.
+model ReviewReport {
+  id        Int      @id @default(autoincrement())
+  review    Review   @relation(fields: [review_id], references: [id], onDelete: Cascade)
+  review_id Int
+  user      User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  user_id   Int
+  createdAt DateTime @default(now())
+
+  @@unique([review_id, user_id])
+  @@map("ReviewReport")
 }
