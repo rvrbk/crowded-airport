@@ -3,6 +3,7 @@ import { prisma } from '../../lib/prisma';
 import { allowVote } from '../../lib/voteLimit';
 import { CATEGORIES, resolveCategory } from '../../lib/categories.mjs';
 import { renderMail, sendMail } from '../../lib/mail.mjs';
+import { adoptionShareLinks } from '../../lib/share.mjs';
 
 /**
  * Things start at 5 votes. The third "It is not here" from different people (votes 5 to 4 to 3, then at 3 or
@@ -125,9 +126,11 @@ export async function POST(request) {
                 
                 // Send welcome email
                 
+                const airport = await prisma.airport.findUnique({ where: { iata: newThing.iata } });
                 const message = renderMail('thanks-for-adopting', {
                     name: user.name,
-                    amenity: newThing
+                    amenity: newThing,
+                    shareLinks: adoptionShareLinks(newThing.thing, newThing.iata, airport?.name ?? newThing.iata)
                 });
 
                 sendMail({

@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react';
 import { MapPinIcon, MapIcon, ArrowLeftIcon } from '@heroicons/react/24/solid';
 import haversine from 'haversine-distance';
 import { CATEGORIES, categoryFromName } from '../lib/categories.mjs';
+import ShareButtons from './ShareButtons';
+import { adoptionShareText, amenityShareText } from '../lib/share.mjs';
 
 export default function AddThing({ things, pinMode, setPinMode, setActiveForm, currentLocation, setCurrentLocation, isFirstVisit, setIsFirstVisit, setLoading, selectedAirport, setCoordinates, activeForm, setMessage, setPopupContents, setShowPopup }) {
     const [userName, setUserName] = useState('');
@@ -160,6 +162,9 @@ export default function AddThing({ things, pinMode, setPinMode, setActiveForm, c
             setLoading(false);
         
             if (response.ok) {
+                const savedThing = await response.json();
+                const wasAdopted = iWantToAdoptChecked;
+
                 setThingTitle('');
                 setCategory('');
                 setPinMode(false);
@@ -175,6 +180,16 @@ export default function AddThing({ things, pinMode, setPinMode, setActiveForm, c
                     type: 'success',
                     message: `Thank you for helping others find their way at ${selectedAirport.name}!`
                 });
+
+                setPopupContents({
+                    title: wasAdopted ? 'Thanks for adopting an amenity!' : 'Thanks for adding an amenity!',
+                    contents: (<ShareButtons
+                        text={wasAdopted ? adoptionShareText(savedThing.thing, selectedAirport.name) : amenityShareText(savedThing.thing, selectedAirport.name)}
+                        iata={savedThing.iata}
+                        campaign={wasAdopted ? 'adoption_share' : 'amenity_share'}
+                    />)
+                });
+                setShowPopup(true);
             } else {
                 setMessage({
                     type: 'error',

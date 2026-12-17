@@ -8,4 +8,15 @@
         </td>
     </tr>
 </table>
+<p style="margin:24px 0 8px 0;">Tell other travellers about it:</p>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 8px 0;">
+    <tr>
+        {{#each shareLinks}}
+        <td bgcolor="#eef2ff" style="border-radius:8px;background-color:#eef2ff;">
+            <a href="{{href}}" style="display:inline-block;padding:8px 14px;font-size:14px;font-weight:bold;color:#4f46e5;text-decoration:none;">{{label}}</a>
+        </td>
+        <td width="8" style="width:8px;">&nbsp;</td>
+        {{/each}}
+    </tr>
+</table>
 {{/layout}}

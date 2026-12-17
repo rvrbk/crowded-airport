@@ -1,6 +1,7 @@
 import { prisma } from './prisma';
+import { siteUrl } from './siteUrl.mjs';
 
-export const siteUrl = "https://crowded-airport.com";
+export { siteUrl };
 
 /**
  * Things that are currently valid, same rule as the /api/thing endpoint:

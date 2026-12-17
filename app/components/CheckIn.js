@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import ShareButtons from './ShareButtons';
+import { checkInShareText } from '../lib/share.mjs';
 
 const GEOLOCATION_OPTIONS = { enableHighAccuracy: false, timeout: 15000, maximumAge: 60 * 1000 };
 
@@ -126,6 +128,11 @@ export default function CheckIn({ selectedAirport }) {
                         <p key={badge.id} className="mt-1 font-semibold">🏅 New badge: {badge.name} <span className="block text-xs font-normal">{badge.description}</span></p>
                     ))}
                     <p className="mt-1 text-xs">{result.stats.checkIns} check-ins · {result.stats.airports} airports · {result.stats.countries} countries</p>
+                    {!result.alreadyCheckedIn && (
+                        <div className="mt-2 flex justify-center text-left">
+                            <ShareButtons text={checkInShareText(result.airport)} iata={selectedAirport.iata} campaign="checkin_share" showText={false} />
+                        </div>
+                    )}
                 </div>
             )}
             {profile && (
